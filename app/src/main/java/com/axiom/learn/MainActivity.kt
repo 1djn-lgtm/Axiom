@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
             var accountEmail by remember { mutableStateOf("") }
             var accountPassword by remember { mutableStateOf("") }
             var accountMessage by remember { mutableStateOf("") }
-            var accountMode by remember { mutableStateOf(AccountMode.SIGN_IN) }
+            var accountMode by remember { mutableStateOf(AccountMode.CREATE) }
             var accountLoading by remember { mutableStateOf(false) }
             var hearts by remember { mutableIntStateOf(5) }
             var selectedGrade by remember { mutableIntStateOf(1) }
@@ -508,7 +508,13 @@ class MainActivity : ComponentActivity() {
                                             accountLabel = firebaseAuth?.currentUser?.email
                                                 ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
                                             onBack = { showSettings = false },
-                                            onSettingsChange = ::updateSettings,
+                                            onSettingsChange = { updated ->
+                                                if (updated.dailyReminderEnabled != appSettings.dailyReminderEnabled) {
+                                                    toggleDailyReminder(updated.dailyReminderEnabled)
+                                                } else {
+                                                    updateSettings(updated)
+                                                }
+                                            },
                                             onReminderTime = ::chooseReminderTime,
                                             onOpenAccount = { showAccountInfo = true },
                                             onResetData = {
