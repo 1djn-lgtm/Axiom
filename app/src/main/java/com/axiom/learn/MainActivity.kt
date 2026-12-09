@@ -466,7 +466,12 @@ class MainActivity : ComponentActivity() {
                                         AxiomReminderScheduler.schedule(applicationContext, appSettings.reminderHour, appSettings.reminderMinute, newLanguage.name)
                                     }
                                 })
-                                when (tab) {
+                                Crossfade(
+                    targetState = tab,
+                    animationSpec = tween(if (appSettings.animationsEnabled) 240 else 0),
+                    label = "axiom-tab-transition"
+                ) { visibleTab ->
+                when (visibleTab) {
                                     Tab.PATH -> PathScreen(
                                         lang = language,
                                         xp = xp,
@@ -533,7 +538,8 @@ class MainActivity : ComponentActivity() {
                                             }
                                         )
                                     }
-                                }
+                }
+                }
                             }
                         }
                     }
@@ -962,8 +968,9 @@ private fun PathScreen(
                 Modifier.fillMaxWidth().background(
                     Brush.linearGradient(listOf(AxiomNavy, Color(0xFF244C72), Color(0xFF167F83))),
                     RoundedCornerShape(25.dp)
-                ).padding(20.dp)
+                ).padding(20.dp).animateContentSize()
             ) {
+                AxiomOrbitBackdrop(Modifier.matchParentSize())
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(tr(lang, "ТВОЯ УЧЕБНАЯ ВСЕЛЕННАЯ", "YOUR LEARNING UNIVERSE", "你的学习宇宙"), color = Color(0xFFB7F5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                     Text(tr(lang, "Каждый шаг —\nновое открытие.", "Every step is\na new discovery.", "每一步，\n都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
