@@ -956,8 +956,17 @@ private fun DailyGoalCard(lang: Lang, completed: Int, target: Int) {
                 Spacer(Modifier.weight(1f))
                 Text("$completed / $target", color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
             }
+            val russianLessonWord = when (target) {
+                1 -> "урок"
+                in 2..4 -> "урока"
+                else -> "уроков"
+            }
             Text(
-                tr(lang, "Заверши $target урок(а) сегодня", "Complete $target lessons today", "今天完成 $target 节课程"),
+                when (lang) {
+                    Lang.RU -> "Заверши $target $russianLessonWord сегодня"
+                    Lang.EN -> "Complete $target lessons today"
+                    Lang.ZH -> "今天完成 $target 节课程"
+                },
                 color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 15.sp
             )
             LinearProgressIndicator(
