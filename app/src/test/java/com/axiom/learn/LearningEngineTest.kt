@@ -1,0 +1,74 @@
+package com.axiom.learn
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LearningEngineTest {
+    @Test
+    fun repeatedCorrectAnswersRaiseDifficultyAndWrongAnswersLowerIt() {
+        val question = QuestionBank.build(Lang.RU, Subject.MATH, 8).first()
+        var state = emptyMap<String, SkillMemory>()
+        repeat(5) { index ->
+            state = LearningEngine.recordAnswer(state, Subject.MATH, question, true, 1_000L + index)
+        }
+        val key = LearningEngine.skillKey(Subject.MATH, question)
+        assertTrue(state.getValue(key).difficulty > 3)
+
+        repeat(4) { index ->
+            state = LearningEngine.recordAnswer(state, Subject.MATH, question, false, 2_000L + index)
+        }
+        assertTrue(state.getValue(key).difficulty < 4)
+    }
+
+    @Test
+    fun aMistakeIsScheduledAndCanBeRepeated() {
+        val question = QuestionBank.build(Lang.RU, Subject.PHYSICS, 9).first()
+        val now = 10_000L
+        val state = LearningEngine.recordAnswer(emptyMap(), Subject.PHYSICS, question, false, now)
+
+        assertEquals(1, LearningEngine.pendingReviewCount(state, Subject.PHYSICS))
+        val memory = state.getValue(LearningEngine.skillKey(Subject.PHYSICS, question))
+        assertEquals(now + 15 * 60_000L, memory.dueAtEpochMs)
+
+        val review = LearningEngine.buildReviewSession(Lang.RU, Subject.PHYSICS, state)
+        assertEquals(1, review.size)
+        assertTrue(review.single().isReview)
+        assertEquals(question.prompt, review.single().prompt)
+    }
+
+    @Test
+    fun successfulRecallSchedulesLongerIntervalAndClearsOneLapse() {
+        val question = QuestionBank.build(Lang.RU, Subject.MATH, 6).first()
+        val missed = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
+        val recalled = LearningEngine.recordAnswer(missed, Subject.MATH, question, true, 2_000L)
+        val memory = recalled.getValue(LearningEngine.skillKey(Subject.MATH, question))
+
+        assertEquals(0, memory.misses)
+        assertEquals(24 * 60, memory.intervalMinutes)
+        assertTrue(memory.dueAtEpochMs > 2_000L)
+    }
+
+    @Test
+    fun stateRoundTripsThroughCompactStorageFormat() {
+        val question = QuestionBank.build(Lang.ZH, Subject.MATH, 11).first()
+        val original = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 123_456L)
+        val restored = LearningEngine.deserialize(LearningEngine.serialize(original))
+        assertEquals(original, restored)
+    }
+
+    @Test
+    fun adaptiveSessionUsesDueReviewBeforeNewQuestions() {
+        val question = QuestionBank.build(Lang.RU, Subject.MATH, 5).first()
+        val state = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
+        val key = LearningEngine.skillKey(Subject.MATH, question)
+        val dueNow = state + (key to state.getValue(key).copy(dueAtEpochMs = 0L))
+
+        val session = LearningEngine.buildSession(Lang.RU, Subject.MATH, 5, dueNow, count = 10, nowEpochMs = 2_000L)
+        assertTrue(session.first().isReview)
+        assertEquals(question.prompt, session.first().prompt)
+        assertEquals(10, session.size)
+        assertFalse(session.drop(1).any { it.prompt == question.prompt })
+    }
+}
