@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 internal enum class AxiomMascotMood { HAPPY, THINKING, CELEBRATE }
@@ -117,5 +119,46 @@ internal fun AxiomMascot(
                 },
             contentScale = ContentScale.Fit
         )
+    }
+}
+
+/** Animated orbital illustration used behind the main learning hub cards. */
+@Composable
+internal fun AxiomOrbitBackdrop(
+    modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = AxiomAnimationsEnabled
+) {
+    val transition = rememberInfiniteTransition(label = "axiom-orbit-backdrop")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(24_000, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "orbit-phase"
+    )
+    Canvas(modifier) {
+        val center = Offset(size.width * 0.84f, size.height * 0.52f)
+        val radius = minOf(size.width, size.height) * 0.39f
+        drawCircle(
+            color = Color(0xFFB5E9E3).copy(alpha = 0.16f),
+            radius = radius,
+            center = center,
+            style = Stroke(width = 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 8.dp.toPx())))
+        )
+        drawCircle(
+            color = Color(0xFFB5E9E3).copy(alpha = 0.10f),
+            radius = radius * 0.68f,
+            center = center,
+            style = Stroke(width = 1.dp.toPx())
+        )
+        val angle = Math.toRadians(if (animationsEnabled) phase.toDouble() else 28.0)
+        val satellite = Offset(
+            center.x + kotlin.math.cos(angle).toFloat() * radius,
+            center.y + kotlin.math.sin(angle).toFloat() * radius * 0.52f
+        )
+        drawCircle(Color(0xFFFFD166).copy(alpha = 0.9f), 4.dp.toPx(), satellite)
+        drawCircle(Color.White.copy(alpha = 0.10f), radius * 0.25f, center + Offset(-radius * 0.25f, -radius * 0.16f))
+        val star = Offset(size.width * 0.67f, size.height * 0.18f)
+        drawLine(Color(0xFFFFD166).copy(alpha = .72f), star + Offset(-5.dp.toPx(), 0f), star + Offset(5.dp.toPx(), 0f), 1.4.dp.toPx())
+        drawLine(Color(0xFFFFD166).copy(alpha = .72f), star + Offset(0f, -5.dp.toPx()), star + Offset(0f, 5.dp.toPx()), 1.4.dp.toPx())
     }
 }
