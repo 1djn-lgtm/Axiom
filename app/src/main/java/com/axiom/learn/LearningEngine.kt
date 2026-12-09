@@ -58,7 +58,12 @@ internal object LearningEngine {
         }
 
         val oldMisses = old?.misses ?: 0
-        val nextMisses = if (correct) (oldMisses - 1).coerceAtLeast(0) else oldMisses + 1
+        // A normal retry does not erase a lapse. Only a successful spaced-review card clears it.
+        val nextMisses = when {
+            !correct -> oldMisses + 1
+            question.isReview -> 0
+            else -> oldMisses
+        }
         val nextRepetitions = if (correct) (old?.repetitions ?: 0) + 1 else 0
         val intervalMinutes = if (correct) {
             when (nextRepetitions) {
