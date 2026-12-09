@@ -96,6 +96,7 @@ private fun dayStamp(offset: Int = 0): String {
 
 internal enum class Lang { RU, EN, ZH }
 private enum class Tab { PATH, PRACTICE, AWARDS, PROFILE }
+private enum class AccountMode { SIGN_IN, CREATE }
 internal enum class Subject { MATH, PHYSICS }
 
 internal data class AxiomPaletteColors(
@@ -174,9 +175,13 @@ class MainActivity : ComponentActivity() {
             var guestId by remember { mutableStateOf("") }
             var showAccountInfo by remember { mutableStateOf(false) }
             var showLessonComplete by remember { mutableStateOf(false) }
+            var showSettings by remember { mutableStateOf(false) }
+            var appSettings by remember { mutableStateOf(AxiomSettings()) }
             var accountEmail by remember { mutableStateOf("") }
             var accountPassword by remember { mutableStateOf("") }
             var accountMessage by remember { mutableStateOf("") }
+            var accountMode by remember { mutableStateOf(AccountMode.SIGN_IN) }
+            var accountLoading by remember { mutableStateOf(false) }
             var hearts by remember { mutableIntStateOf(5) }
             var selectedGrade by remember { mutableIntStateOf(1) }
             var lessonActive by remember { mutableStateOf(false) }
@@ -187,6 +192,69 @@ class MainActivity : ComponentActivity() {
             var selectedAnswer by remember { mutableIntStateOf(-1) }
             var answerChecked by remember { mutableStateOf(false) }
             var engineState by remember { mutableStateOf<Map<String, SkillMemory>>(emptyMap()) }
+
+            fun updateSettings(updated: AxiomSettings) {
+                appSettings = updated
+                AxiomPaletteState.setDark(updated.darkTheme)
+                AxiomAnimationsEnabled = updated.animationsEnabled
+                scope.launch {
+                    applicationContext.axiomStore.edit { prefs ->
+                        prefs[SOUND_KEY] = updated.soundEnabled
+                        prefs[HAPTICS_KEY] = updated.hapticsEnabled
+                        prefs[ANIMATIONS_KEY] = updated.animationsEnabled
+                        prefs[DARK_THEME_KEY] = updated.darkTheme
+                        prefs[DAILY_REMINDER_KEY] = updated.dailyReminderEnabled
+                        prefs[REMINDER_HOUR_KEY] = updated.reminderHour
+                        prefs[REMINDER_MINUTE_KEY] = updated.reminderMinute
+                    }
+                }
+                if (updated.dailyReminderEnabled) {
+                    AxiomReminderScheduler.schedule(
+                        applicationContext, updated.reminderHour, updated.reminderMinute, language.name
+                    )
+                } else {
+                    AxiomReminderScheduler.cancel(applicationContext)
+                }
+            }
+
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    updateSettings(appSettings.copy(dailyReminderEnabled = true))
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        tr(language, "Разрешение на уведомления не выдано.", "Notification permission was not granted.", "未授予通知权限。"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+
+            fun toggleDailyReminder(enabled: Boolean) {
+                if (!enabled) {
+                    updateSettings(appSettings.copy(dailyReminderEnabled = false))
+                } else if (
+                    Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    updateSettings(appSettings.copy(dailyReminderEnabled = true))
+                }
+            }
+
+            fun chooseReminderTime() {
+                TimePickerDialog(
+                    this@MainActivity,
+                    { _, hour, minute ->
+                        updateSettings(appSettings.copy(reminderHour = hour, reminderMinute = minute))
+                    },
+                    appSettings.reminderHour,
+                    appSettings.reminderMinute,
+                    true
+                ).show()
+            }
 
             fun startLesson(subject: Subject, grade: Int, reviewOnly: Boolean = false) {
                 val questions = if (reviewOnly) {
@@ -216,6 +284,28 @@ class MainActivity : ComponentActivity() {
                 applicationContext.axiomStore.data.collect { prefs ->
                     xp = prefs[XP_KEY] ?: 0
                     engineState = LearningEngine.deserialize(prefs[SKILL_STATE_KEY])
+                    appSettings = AxiomSettings(
+                        soundEnabled = prefs[SOUND_KEY] ?: true,
+                        hapticsEnabled = prefs[HAPTICS_KEY] ?: true,
+                        animationsEnabled = prefs[ANIMATIONS_KEY] ?: true,
+                        darkTheme = prefs[DARK_THEME_KEY] ?: false,
+                        dailyReminderEnabled = prefs[DAILY_REMINDER_KEY] ?: false,
+                        reminderHour = prefs[REMINDER_HOUR_KEY] ?: 19,
+                        reminderMinute = prefs[REMINDER_MINUTE_KEY] ?: 0
+                    )
+                    AxiomPaletteState.setDark(appSettings.darkTheme)
+                    AxiomAnimationsEnabled = appSettings.animationsEnabled
+                    if (appSettings.dailyReminderEnabled) {
+                        val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        if (notificationsAllowed) {
+                            AxiomReminderScheduler.schedule(
+                                applicationContext, appSettings.reminderHour, appSettings.reminderMinute, language.name
+                            )
+                        } else {
+                            appSettings = appSettings.copy(dailyReminderEnabled = false)
+                        }
+                    }
                     guestId = prefs[GUEST_ID_KEY] ?: ""
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
@@ -235,14 +325,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val palette = lightColorScheme(
-                primary = AxiomGreen,
-                onPrimary = Color.White,
-                secondary = AxiomBlue,
-                background = AxiomCanvas,
-                surface = Color.White,
-                onSurface = AxiomInk
-            )
+            val palette = if (appSettings.darkTheme) {
+                darkColorScheme(
+                    primary = AxiomGreen,
+                    onPrimary = Color(0xFF14220E),
+                    secondary = AxiomBlue,
+                    background = AxiomCanvas,
+                    surface = currentPalette.surface,
+                    onSurface = AxiomInk
+                )
+            } else {
+                lightColorScheme(
+                    primary = AxiomGreen,
+                    onPrimary = Color.White,
+                    secondary = AxiomBlue,
+                    background = AxiomCanvas,
+                    surface = currentPalette.surface,
+                    onSurface = AxiomInk
+                )
+            }
 
             MaterialTheme(colorScheme = palette) {
                 Surface(Modifier.fillMaxSize(), color = AxiomCanvas) {
