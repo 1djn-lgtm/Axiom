@@ -930,7 +930,7 @@ private fun gradeOverview(lang: Lang, grade: Int): String = when (grade) {
 @Composable
 private fun DailyGoalCard(lang: Lang, completed: Int, target: Int) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = if (appSettingsDarkTheme()) Color(0xFF203A53) else Color(0xFFEAF8FF)),
+        colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(
