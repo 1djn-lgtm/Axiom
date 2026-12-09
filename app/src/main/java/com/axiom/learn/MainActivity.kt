@@ -133,15 +133,15 @@ internal object AxiomPaletteState {
 }
 
 internal val currentPalette: AxiomPaletteColors get() = AxiomPaletteState.current
-private val AxiomGreen: Color get() = currentPalette.green
-private val AxiomGreenDark: Color get() = currentPalette.greenDark
-private val AxiomBlue: Color get() = currentPalette.blue
-private val AxiomNavy: Color get() = currentPalette.navy
-private val AxiomInk: Color get() = currentPalette.ink
-private val AxiomMuted: Color get() = currentPalette.muted
-private val AxiomCanvas: Color get() = currentPalette.canvas
-private val AxiomLine: Color get() = currentPalette.line
-private val AxiomOrange: Color get() = currentPalette.orange
+internal val AxiomGreen: Color get() = currentPalette.green
+internal val AxiomGreenDark: Color get() = currentPalette.greenDark
+internal val AxiomBlue: Color get() = currentPalette.blue
+internal val AxiomNavy: Color get() = currentPalette.navy
+internal val AxiomInk: Color get() = currentPalette.ink
+internal val AxiomMuted: Color get() = currentPalette.muted
+internal val AxiomCanvas: Color get() = currentPalette.canvas
+internal val AxiomLine: Color get() = currentPalette.line
+internal val AxiomOrange: Color get() = currentPalette.orange
 
 internal fun tr(lang: Lang, ru: String, en: String, zh: String): String =
     when (lang) { Lang.RU -> ru; Lang.EN -> en; Lang.ZH -> zh }
