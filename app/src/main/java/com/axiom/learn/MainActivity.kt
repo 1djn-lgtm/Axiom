@@ -89,6 +89,7 @@ private val DARK_THEME_KEY = booleanPreferencesKey("dark_theme")
 private val DAILY_REMINDER_KEY = booleanPreferencesKey("daily_reminder")
 private val REMINDER_HOUR_KEY = intPreferencesKey("reminder_hour")
 private val REMINDER_MINUTE_KEY = intPreferencesKey("reminder_minute")
+private val DAILY_GOAL_KEY = intPreferencesKey("daily_goal")
 
 private fun dayStamp(offset: Int = 0): String {
     val calendar = Calendar.getInstance()
@@ -223,6 +224,7 @@ class MainActivity : ComponentActivity() {
                         prefs[DAILY_REMINDER_KEY] = updated.dailyReminderEnabled
                         prefs[REMINDER_HOUR_KEY] = updated.reminderHour
                         prefs[REMINDER_MINUTE_KEY] = updated.reminderMinute
+                        prefs[DAILY_GOAL_KEY] = updated.dailyGoal
                     }
                 }
                 if (updated.dailyReminderEnabled) {
@@ -308,7 +310,8 @@ class MainActivity : ComponentActivity() {
                         darkTheme = prefs[DARK_THEME_KEY] ?: false,
                         dailyReminderEnabled = prefs[DAILY_REMINDER_KEY] ?: false,
                         reminderHour = prefs[REMINDER_HOUR_KEY] ?: 19,
-                        reminderMinute = prefs[REMINDER_MINUTE_KEY] ?: 0
+                        reminderMinute = prefs[REMINDER_MINUTE_KEY] ?: 0,
+                        dailyGoal = prefs[DAILY_GOAL_KEY] ?: 3
                     )
                     AxiomPaletteState.setDark(appSettings.darkTheme)
                     AxiomAnimationsEnabled = appSettings.animationsEnabled
@@ -488,6 +491,7 @@ class MainActivity : ComponentActivity() {
                                         done = lessonsDone,
                                         streak = streak,
                                         dailyDone = dailyDone,
+                                        dailyGoal = appSettings.dailyGoal,
                                         grade = selectedGrade,
                                         onGrade = { selectedGrade = it },
                                         onStart = { subject -> startLesson(subject, selectedGrade) }
@@ -924,8 +928,7 @@ private fun gradeOverview(lang: Lang, grade: Int): String = when (grade) {
 }
 
 @Composable
-private fun DailyGoalCard(lang: Lang, completed: Int) {
-    val target = 3
+private fun DailyGoalCard(lang: Lang, completed: Int, target: Int)
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF8FF)),
         shape = RoundedCornerShape(20.dp)
@@ -945,7 +948,7 @@ private fun DailyGoalCard(lang: Lang, completed: Int) {
                 Text("$completed / $target", color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
             }
             Text(
-                tr(lang, "Заверши 3 урока сегодня", "Complete 3 lessons today", "今天完成 3 节课程"),
+                tr(lang, "Заверши $target урок(а) сегодня", "Complete $target lessons today", "今天完成 $target 节课程"),
                 color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 15.sp
             )
             LinearProgressIndicator(
@@ -970,6 +973,7 @@ private fun PathScreen(
     done: Int,
     streak: Int,
     dailyDone: Int,
+    dailyGoal: Int,
     grade: Int,
     onGrade: (Int) -> Unit,
     onStart: (Subject) -> Unit
@@ -1004,7 +1008,7 @@ private fun PathScreen(
             }
         }
         item {
-            DailyGoalCard(lang = lang, completed = dailyDone)
+            DailyGoalCard(lang = lang, completed = dailyDone, target = dailyGoal)
         }
         item {
             Card(
