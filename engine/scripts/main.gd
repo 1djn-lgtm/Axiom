@@ -241,6 +241,7 @@ func _choose_answer(choice_index: int) -> void:
     var question: Dictionary = active_questions[question_index]
     var correct := choice_index == int(question["correct"])
     LearningEngine.record_answer(skill_memory, active_subject, question, correct)
+    _save_progress()
     if correct:
         correct_answers += 1
         xp += 10
