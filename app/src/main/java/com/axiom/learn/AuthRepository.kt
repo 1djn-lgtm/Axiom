@@ -39,7 +39,8 @@ internal fun syncAxiomProfile(
     xp: Int,
     lessonsDone: Int,
     language: String,
-    streak: Int
+    streak: Int,
+    skillState: String = ""
 ) {
     val user = auth?.currentUser ?: return
     FirebaseFirestore.getInstance(auth.app)
@@ -51,6 +52,7 @@ internal fun syncAxiomProfile(
                 "lessonsDone" to lessonsDone,
                 "language" to language,
                 "streak" to streak,
+                "skillState" to skillState,
                 "updatedAt" to FieldValue.serverTimestamp()
             ),
             SetOptions.merge()
