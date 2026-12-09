@@ -50,7 +50,7 @@ internal object QuestionBank {
         val b = 2 + (grade * 7 + family * 3 + variant * 3) % 13
         val c = 2 + (variant * 3 + family + grade) % 9
         val p = listOf(10, 15, 20, 25, 30, 40, 50)[variant % 7]
-        val (ru, en, zh, answer, explanationRu, explanationEn, explanationZh) = when (kind) {
+        val generated = when (kind) {
             "add" -> TripleTexts(tr(lang, "Сколько будет $a + $b?", "What is $a + $b?", "$a + $b 等于多少？"), a + b, "$a + $b = ${a+b}.", "$a + $b = ${a+b}.", "$a + $b = ${a+b}。")
             "subtract" -> { val x = maxOf(a,b); val y = minOf(a,b); TripleTexts(tr(lang, "Вычисли: $x − $y", "Calculate: $x − $y", "计算：$x − $y"), x-y, "$x − $y = ${x-y}.", "$x − $y = ${x-y}.", "$x − $y = ${x-y}。") }
             "compare" -> TripleTexts(tr(lang, "Какое число больше: $a или $b?", "Which number is greater: $a or $b?", "哪个数更大：$a 还是 $b？"), maxOf(a,b), "Сравни разряды и числовые значения.", "Compare place values and numerical values.", "比较数位和数值。")
@@ -71,7 +71,7 @@ internal object QuestionBank {
             "ratio" -> TripleTexts(tr(lang, "Упрости отношение $a:$b, если оба числа делятся на общий делитель.", "Simplify the ratio $a:$b using a common factor.", "用公因数化简比 $a:$b。"), gcd(a,b), "Найди наибольший общий делитель чисел $a и $b: это ${gcd(a,b)}.", "Find gcd($a, $b) = ${gcd(a,b)}.", "求最大公因数 gcd($a, $b) = ${gcd(a,b)}。")
             "negative" -> TripleTexts(tr(lang, "Вычисли: −$a + $b.", "Calculate: −$a + $b.", "计算：−$a + $b。"), b-a, "Сложение чисел с разными знаками сводится к вычитанию модулей.", "Adding numbers with different signs means subtracting absolute values.", "异号数相加，计算绝对值之差。")
             "proportion" -> TripleTexts(tr(lang, "Если $a предметов стоят ${a* b}, сколько стоят $b предметов?", "If $a items cost ${a*b}, how much do $b items cost?", "如果 $a 件商品价值 ${a*b}，那么 $b 件价值多少？"), a*b*b/a, "Цена одной штуки равна ${a*b}/$a = $b.", "Unit price is ${a*b}/$a = $b.", "单价为 ${a*b}/$a = $b。")
-            "mean" -> TripleTexts(tr(lang, "Найди среднее арифметическое чисел $a, $b и $c.", "Find the mean of $a, $b and $c.", "求 $a、$b 和 $c 的平均数。"), (a+b+c)/3, "Среднее = сумма значений / количество значений.", "Mean = sum of values / number of values.", "平均数 = 数值总和 / 数值个数。")
+            "mean" -> TripleTexts(tr(lang, "Найди среднее арифметическое чисел $a, $b и $c.", "Find the mean of $a, $b and $c.", "求 $a、$b 和 $c 的平均数。"), (a+b+c)/3.0, "Среднее = сумма значений / количество значений.", "Mean = sum of values / number of values.", "平均数 = 数值总和 / 数值个数。")
             "linear" -> TripleTexts(tr(lang, "Реши уравнение: x + $a = ${a+b}.", "Solve: x + $a = ${a+b}.", "解方程：x + $a = ${a+b}。"), b, "Перенеси $a вправо: x = ${a+b} − $a = $b.", "Subtract $a from both sides: x = $b.", "两边减去 $a，得到 x = $b。")
             "power" -> TripleTexts(tr(lang, "Вычисли квадрат числа $a.", "Calculate the square of $a.", "计算 $a 的平方。"), a*a, "$a² = ${a*a}.", "$a² = ${a*a}.", "$a² = ${a*a}。")
             "speed" -> { val d = a*b; TripleTexts(tr(lang, "Путник прошёл $d км за $b часов. Найди среднюю скорость.", "A traveller covers $d km in $b hours. Find average speed.", "行者在 $b 小时内走了 $d 千米。求平均速度。"), a, "v = s/t = $d/$b = $a км/ч.", "v = s/t = $d/$b = $a km/h.", "v = s/t = $d/$b = $a 千米/小时。") }
@@ -90,7 +90,7 @@ internal object QuestionBank {
             "limit" -> TripleTexts(tr(lang, "Найди предел lim(x→$a) (x² − ${a*a})/(x − $a).", "Find lim(x→$a) (x² − ${a*a})/(x − $a).", "求 lim(x→$a) (x² − ${a*a})/(x − $a)。"), 2*a, "Разложи разность квадратов: (x−a)(x+a); предел равен 2a.", "Factor as (x−a)(x+a); the limit is 2a.", "因式分解为 (x−a)(x+a)，极限为 2a。")
             "combinatorics" -> { val n = a%8+4; TripleTexts(tr(lang, "Сколькими способами можно выбрать 2 объекта из $n?", "How many ways can you choose 2 objects from $n?", "从 $n 个对象中选 2 个有多少种方法？"), n*(n-1)/2, "C(n,2)=n(n−1)/2 = ${n*(n-1)/2}.", "C(n,2)=n(n−1)/2 = ${n*(n-1)/2}.", "C(n,2)=n(n−1)/2 = ${n*(n-1)/2}。") }
             "matrix" -> TripleTexts(tr(lang, "Найди определитель матрицы [[ $a, 1 ], [ 2, $b ]].", "Find det([[ $a, 1 ], [ 2, $b ]]).", "求矩阵 [[ $a, 1 ], [ 2, $b ]] 的行列式。"), a*b-2, "Определитель 2×2: ad−bc = $a·$b−2.", "For a 2×2 matrix, det = ad−bc = $a·$b−2.", "二阶行列式 ad−bc = $a·$b−2。")
-            "complex" -> TripleTexts(tr(lang, "Найди модуль комплексного числа $a + ${b}i.", "Find the modulus of $a + ${b}i.", "求复数 $a + ${b}i 的模。"), sqrt((a*a+b*b).toDouble()).toInt(), "|z| = √(a²+b²).", "|z| = √(a²+b²).", "|z| = √(a²+b²)。")
+            "complex" -> TripleTexts(tr(lang, "Найди модуль комплексного числа 3 + 4i.", "Find the modulus of 3 + 4i.", "求复数 3 + 4i 的模。"), kotlin.math.sqrt((3*3+4*4).toDouble()).toInt(), "|z| = √(a²+b²).", "|z| = √(a²+b²).", "|z| = √(a²+b²)。")
             "statistics" -> TripleTexts(tr(lang, "Выборка: $a, $b, $c. Найди сумму значений.", "Sample: $a, $b, $c. Find the sum.", "样本：$a、$b、$c。求总和。"), a+b+c, "Сложи все наблюдения: $a+$b+$c.", "Add all observations: $a+$b+$c.", "将所有观测值相加：$a+$b+$c。")
             "linear_algebra" -> TripleTexts(tr(lang, "Матрица 2I имеет след…", "The trace of the matrix 2I is…", "矩阵 2I 的迹为……"), 4, "След единичной матрицы 2×2, умноженной на 2, равен 4.", "The trace of 2 times the 2×2 identity matrix is 4.", "2 倍 2×2 单位矩阵的迹为 4。")
             "differential" -> TripleTexts(tr(lang, "Решение y'= $a y при y(0)=1: чему равно y(1) приблизительно?", "For y'= $a y and y(0)=1, what is y(1) approximately?", "若 y'= $a y 且 y(0)=1，y(1) 约为多少？"), (Math.exp(a.toDouble()).toInt()), "Решение y=e^($a x), поэтому y(1)=e^$a.", "Solution is y=e^($a x), so y(1)=e^$a.", "解为 y=e^($a x)，因此 y(1)=e^$a。")
@@ -101,14 +101,14 @@ internal object QuestionBank {
             "geometry" -> TripleTexts(tr(lang, "Площадь квадрата со стороной $a равна…", "The area of a square with side $a is…", "边长为 $a 的正方形面积为……"), a*a, "Площадь квадрата равна a².", "Square area is a².", "正方形面积为 a²。")
             else -> TripleTexts(tr(lang, "Для функции f(x)=x+$a найди f($b).", "For f(x)=x+$a, find f($b).", "对于函数 f(x)=x+$a，求 f($b)。"), a+b, "Подставь x=$b: f($b)=$b+$a.", "Substitute x=$b: f($b)=$b+$a.", "代入 x=$b：f($b)=$b+$a。")
         }
-        return makeQuestion(Subject.MATH, grade, kind, ru, answer.toDouble(), explanationRu, explanationEn, explanationZh, family, variant)
+        return makeQuestion(Subject.MATH, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant)
     }
 
     private fun physicsQuestion(lang: Lang, grade: Int, family: Int, variant: Int, kind: String): Question {
         val m = 1 + (grade + family + variant) % 9
         val n = 2 + (grade*2 + family*3 + variant) % 8
         val t = 2 + variant % 6
-        val (prompt, answer, er, ee, ez) = when (kind) {
+        val generated = when (kind) {
             "distance" -> TripleTexts(tr(lang, "Тело прошло $m м, затем ещё $n м. Какой путь оно прошло?", "An object travels $m m, then another $n m. What is the total distance?", "物体先走了 $m 米，又走了 $n 米。总路程是多少？"), m+n, "Путь равен сумме участков: $m+$n=${m+n} м.", "Total distance is the sum: $m+$n=${m+n} m.", "总路程为各段之和：$m+$n=${m+n} 米。")
             "length_convert" -> TripleTexts(tr(lang, "Переведи $m см в миллиметры.", "Convert $m cm to millimetres.", "把 $m 厘米换算成毫米。"), m*10, "1 см = 10 мм.", "1 cm = 10 mm.", "1 厘米 = 10 毫米。")
             "time" -> TripleTexts(tr(lang, "Сколько секунд в $m минутах?", "How many seconds are in $m minutes?", "$m 分钟有多少秒？"), m*60, "1 минута = 60 секунд.", "1 minute = 60 seconds.", "1 分钟 = 60 秒。")
@@ -118,7 +118,7 @@ internal object QuestionBank {
             "weight" -> TripleTexts(tr(lang, "Масса тела $m кг. Найди вес, приняв g=10 Н/кг.", "An object has mass $m kg. Find its weight using g=10 N/kg.", "物体质量为 $m 千克，取 g=10 牛/千克，求重力。"), m*10, "P=mg=$m·10=${m*10} Н.", "W=mg=$m·10=${m*10} N.", "G=mg=$m·10=${m*10} 牛。")
             "force" -> TripleTexts(tr(lang, "Масса $m кг, ускорение $n м/с². Найди силу.", "Mass is $m kg and acceleration is $n m/s². Find the force.", "质量为 $m 千克，加速度为 $n 米/秒²。求力。"), m*n, "F=ma=$m·$n=${m*n} Н.", "F=ma=$m·$n=${m*n} N.", "F=ma=$m·$n=${m*n} 牛。")
             "density" -> TripleTexts(tr(lang, "Масса тела ${m*n} г, объём $n см³. Найди плотность.", "Mass is ${m*n} g and volume is $n cm³. Find density.", "物体质量为 ${m*n} 克，体积为 $n 立方厘米。求密度。"), m, "ρ=m/V=${m*n}/$n=$m г/см³.", "ρ=m/V=${m*n}/$n=$m g/cm³.", "ρ=m/V=${m*n}/$n=$m 克/立方厘米。")
-            "pressure" -> TripleTexts(tr(lang, "Сила $m Н действует на площадь $n м². Найди давление.", "A force of $m N acts on an area of $n m². Find pressure.", "$m 牛的力作用在 $n 平方米面积上。求压强。"), m*n, "p=F/S. Для этой учебной задачи округлим параметры до целого результата.", "p=F/A. Use the stated values and units.", "p=F/S。代入给定数值和单位。")
+            "pressure" -> TripleTexts(tr(lang, "Сила $m Н действует на площадь $n м². Найди давление.", "A force of $m N acts on an area of $n m². Find pressure.", "$m 牛的力作用在 $n 平方米面积上。求压强。"), m.toDouble()/n, "p=F/S.", "p=F/A. Use the stated values and units.", "p=F/S。代入给定数值和单位。")
             "work" -> TripleTexts(tr(lang, "Сила $m Н перемещает тело на $n м. Найди работу.", "A force of $m N moves an object $n m. Find the work.", "$m 牛的力使物体移动 $n 米。求功。"), m*n, "A=Fs=$m·$n=${m*n} Дж.", "W=Fs=$m·$n=${m*n} J.", "W=Fs=$m·$n=${m*n} 焦。")
             "power" -> TripleTexts(tr(lang, "Работа ${m*n} Дж выполнена за $n с. Найди мощность.", "Work of ${m*n} J is done in $n s. Find power.", "${m*n} 焦的功在 $n 秒内完成。求功率。"), m, "P=A/t=${m*n}/$n=$m Вт.", "P=W/t=${m*n}/$n=$m W.", "P=W/t=${m*n}/$n=$m 瓦。")
             "energy" -> TripleTexts(tr(lang, "Тело массой $m кг подняли на $n м. Найди ΔE, g=10 Н/кг.", "A $m kg object is lifted $n m. Find ΔE using g=10 N/kg.", "质量为 $m 千克的物体升高 $n 米。取 g=10 牛/千克，求势能变化。"), m*n*10, "ΔE=mgh=$m·10·$n=${m*n*10} Дж.", "ΔE=mgh=$m·10·$n=${m*n*10} J.", "ΔE=mgh=$m·10·$n=${m*n*10} 焦。")
@@ -127,19 +127,19 @@ internal object QuestionBank {
             "ohm", "voltage" -> TripleTexts(tr(lang, "Через сопротивление $n Ом проходит ток $m А. Найди напряжение.", "Current $m A flows through resistance $n Ω. Find voltage.", "电流 $m 安培通过 $n 欧姆电阻。求电压。"), m*n, "U=IR=$m·$n=${m*n} В.", "U=IR=$m·$n=${m*n} V.", "U=IR=$m·$n=${m*n} 伏。")
             "wave" -> TripleTexts(tr(lang, "Волна проходит ${m*n} м за $n с. Найди скорость распространения.", "A wave travels ${m*n} m in $n s. Find its speed.", "波在 $n 秒内传播了 ${m*n} 米。求波速。"), m, "v=s/t=${m*n}/$n=$m м/с.", "v=s/t=${m*n}/$n=$m m/s.", "v=s/t=${m*n}/$n=$m 米/秒。")
             "reflection" -> TripleTexts(tr(lang, "Угол падения света равен $m°. Чему равен угол отражения?", "The angle of incidence is $m°. What is the angle of reflection?", "入射角为 $m°，反射角是多少？"), m, "По закону отражения угол отражения равен углу падения.", "The angle of reflection equals the angle of incidence.", "根据反射定律，反射角等于入射角。")
-            "resistance" -> TripleTexts(tr(lang, "Напряжение $m В, ток $n А. Найди сопротивление.", "Voltage is $m V and current is $n A. Find resistance.", "电压为 $m 伏，电流为 $n 安。求电阻。"), m*n, "Для набора учебных значений используй закон Ома R=U/I.", "Use Ohm's law R=U/I for the given values.", "根据欧姆定律 R=U/I。")
+            "resistance" -> TripleTexts(tr(lang, "Напряжение $m В, ток $n А. Найди сопротивление.", "Voltage is $m V and current is $n A. Find resistance.", "电压为 $m 伏，电流为 $n 安。求电阻。"), m.toDouble()/n, "R=U/I.", "Use Ohm's law R=U/I for the given values.", "根据欧姆定律 R=U/I。")
             "electric_power" -> TripleTexts(tr(lang, "Напряжение $m В и ток $n А. Найди электрическую мощность.", "Voltage is $m V and current is $n A. Find electric power.", "电压为 $m 伏，电流为 $n 安。求电功率。"), m*n, "P=UI=$m·$n=${m*n} Вт.", "P=UI=$m·$n=${m*n} W.", "P=UI=$m·$n=${m*n} 瓦。")
             "momentum" -> TripleTexts(tr(lang, "Масса $m кг, скорость $n м/с. Найди импульс тела.", "Mass is $m kg and speed is $n m/s. Find momentum.", "质量为 $m 千克，速度为 $n 米/秒。求动量。"), m*n, "p=mv=$m·$n=${m*n} кг·м/с.", "p=mv=$m·$n=${m*n} kg·m/s.", "p=mv=$m·$n=${m*n} 千克·米/秒。")
             "efficiency" -> TripleTexts(tr(lang, "Полезная работа $m Дж, затраченная $n*10 Дж. Найди КПД в процентах.", "Useful work is $m J, input work is ${n*10} J. Find efficiency.", "有用功为 $m 焦，输入功为 ${n*10} 焦。求效率百分比。"), (m*100/(n*10)).coerceAtMost(100), "η=Aпол/Aзат·100%.", "η=Wout/Win·100%.", "η=W有用/W输入·100%。")
             "kinematics" -> TripleTexts(tr(lang, "Тело стартует из покоя с ускорением $m м/с². Какой путь пройдёт за $n с?", "An object starts from rest with acceleration $m m/s². Distance in $n s?", "物体从静止开始，以 $m 米/秒² 加速。$n 秒内走多远？"), m*n*n/2, "s=at²/2=$m·$n²/2.", "s=at²/2=$m·$n²/2.", "s=at²/2=$m·$n²/2。")
             "coulomb" -> TripleTexts(tr(lang, "Два заряда по $m мкКл на расстоянии $n см. Как зависит сила при удвоении расстояния?", "Two charges are separated by $n cm. What happens to force if distance doubles?", "两个电荷相距 $n 厘米。距离加倍时，作用力如何变化？"), 4, "По закону Кулона сила обратно пропорциональна квадрату расстояния: станет в 4 раза меньше.", "By Coulomb's law, force is inversely proportional to distance squared: it becomes one quarter.", "根据库仑定律，力与距离平方成反比：变为四分之一。")
             "field" -> TripleTexts(tr(lang, "На заряд $m Кл действует сила ${m*n} Н. Найди напряжённость поля.", "A charge of $m C experiences a force of ${m*n} N. Find field strength.", "$m 库仑电荷受到 ${m*n} 牛的力。求场强。"), n, "E=F/q=${m*n}/$m=$n Н/Кл.", "E=F/q=${m*n}/$m=$n N/C.", "E=F/q=${m*n}/$m=$n 牛/库。")
-            "capacitance" -> TripleTexts(tr(lang, "Заряд $m Кл при напряжении $n В. Найди ёмкость.", "Charge is $m C at voltage $n V. Find capacitance.", "电荷量为 $m 库仑，电压为 $n 伏。求电容。"), m*n, "Используй C=q/U; для набора тренировочных чисел оцени отношение q/U.", "Use C=q/U; evaluate the ratio for the given values.", "使用 C=q/U，计算给定数值的比值。")
+            "capacitance" -> TripleTexts(tr(lang, "Заряд $m Кл при напряжении $n В. Найди ёмкость.", "Charge is $m C at voltage $n V. Find capacitance.", "电荷量为 $m 库仑，电压为 $n 伏。求电容。"), m.toDouble()/n, "C=q/U.", "Use C=q/U; evaluate the ratio for the given values.", "使用 C=q/U，计算给定数值的比值。")
             "photon" -> TripleTexts(tr(lang, "Если частота света удваивается, как изменится энергия фотона?", "If light frequency doubles, how does photon energy change?", "如果光的频率加倍，光子能量如何变化？"), 2, "E=hf, энергия прямо пропорциональна частоте и удвоится.", "E=hf; energy is proportional to frequency and doubles.", "E=hf，能量与频率成正比，因此加倍。")
             "lens" -> TripleTexts(tr(lang, "Фокусное расстояние собирающей линзы 10 см. Оптическая сила в диоптриях?", "A converging lens has focal length 10 cm. Find optical power in dioptres.", "凸透镜焦距为 10 厘米。求屈光度。"), 10, "D=1/f; 10 см = 0,1 м, поэтому D=10 дптр.", "D=1/f; 10 cm = 0.1 m, so D=10 dioptres.", "D=1/f；10 厘米 = 0.1 米，因此 D=10 屈光度。")
             else -> TripleTexts(tr(lang, "Для физической модели с параметрами $m и $n найди произведение величин.", "For a physical model with parameters $m and $n, find their product.", "物理模型参数为 $m 和 $n，求它们的乘积。"), m*n, "Подставь заданные значения в соответствующую формулу модели.", "Substitute the given values into the model's formula.", "将给定数值代入模型公式。")
         }
-        return makeQuestion(Subject.PHYSICS, grade, kind, prompt, answer.toDouble(), er, ee, ez, family, variant)
+        return makeQuestion(Subject.PHYSICS, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant)
     }
 
     private fun makeQuestion(subject: Subject, grade: Int, kind: String, prompt: String, answer: Double, er: String, ee: String, ez: String, family: Int, variant: Int): Question {
@@ -180,11 +180,8 @@ internal object QuestionBank {
         )
     }
 
-    private fun trForSubject(subject: Subject, kind: String, grade: Int) = "${subject.name} · ${kind} · grade $grade"
     private fun format(value: Double): String = if (kotlin.math.abs(value - value.toLong()) < 0.000001) value.toLong().toString() else "%.2f".format(java.util.Locale.US, value)
     private fun gcd(a: Int, b: Int): Int = if (b == 0) kotlin.math.abs(a) else gcd(b, a % b)
 
-    private data class TripleTexts(val ru: String, val en: String, val zh: String) {
-        constructor(prompt: String, answer: Int, er: String, ee: String, ez: String) : this(prompt, prompt, prompt)
-    }
+    private data class Generated(val prompt: String, val answer: Number, val er: String, val ee: String, val ez: String)
 }
