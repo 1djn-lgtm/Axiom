@@ -161,7 +161,7 @@ internal object QuestionBank {
         val ordered = options.take(4).mapIndexed { index, value -> index to value }
             .sortedBy { ((it.first * 7 + grade * 3 + family * 5 + variant) % 11) }
         val correct = ordered.indexOfFirst { it.second == format(clean) }
-        val difficulty = when { grade <= 3 -> 1 + variant % 2; grade <= 6 -> 2 + variant % 2; grade <= 9 -> 3 + variant % 2; grade <= 11 -> 4; else -> 5 }
+        val difficulty = when { grade <= 3 -> 1 + variant % 2; grade <= 6 -> 2 + variant % 2; grade <= 9 -> 3 + variant % 2; grade <= 11 -> 4 + variant % 2; else -> 5 }
         val exam = RussianCurriculum.examTracks(subject, grade)
         return Question(
             prompt = prompt,
