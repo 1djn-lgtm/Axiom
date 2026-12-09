@@ -157,7 +157,7 @@ internal object LearningEngine {
             .asSequence()
             .filter { it.subject == subject && it.misses > 0 && it.reviewQuestionKeys.isNotBlank() }
             .sortedWith(compareByDescending<SkillMemory> { it.misses }.thenBy { it.dueAtEpochMs })
-            .flatMap { memory -> reviewKeys(memory).mapNotNull { findQuestion(lang, memory, it)?.copy(isReview = true) } }
+            .flatMap { memory -> reviewKeys(memory).asSequence().mapNotNull { findQuestion(lang, memory, it)?.copy(isReview = true) } }
             .distinctBy(::questionKey)
             .take(count)
             .toList()
