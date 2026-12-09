@@ -359,6 +359,9 @@ class MainActivity : ComponentActivity() {
                             selected = selectedAnswer,
                             checked = answerChecked,
                             hearts = hearts,
+                            soundEnabled = appSettings.soundEnabled,
+                            hapticsEnabled = appSettings.hapticsEnabled,
+                            animationsEnabled = appSettings.animationsEnabled,
                             onClose = {
                                 lessonActive = false
                                 selectedAnswer = -1
@@ -410,7 +413,8 @@ class MainActivity : ComponentActivity() {
                                         latestProgress[XP_KEY] ?: 0,
                                         latestProgress[DONE_KEY] ?: 0,
                                         latestProgress[LANG_KEY] ?: language.name,
-                                        latestProgress[STREAK_KEY] ?: streak
+                                        latestProgress[STREAK_KEY] ?: streak,
+                                        latestProgress[SKILL_STATE_KEY] ?: LearningEngine.serialize(engineState)
                                     )
                                 }
                                 if (questionIndex == lessonQuestions.lastIndex) {
@@ -465,19 +469,53 @@ class MainActivity : ComponentActivity() {
                                         onStartReview = { subject -> startLesson(subject, selectedGrade, reviewOnly = true) }
                                     )
                                     Tab.AWARDS -> AwardsScreen(lang = language, xp = xp, done = lessonsDone)
-                                    Tab.PROFILE -> ProfileScreen(
-                                        lang = language,
-                                        guestId = guestId,
-                                        onAccountInfo = { showAccountInfo = true },
-                                        xp = xp,
-                                        done = lessonsDone,
-                                        onLanguage = { newLanguage ->
-                                            language = newLanguage
-                                            scope.launch {
-                                                applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
+                                    Tab.PROFILE -> if (showSettings) {
+                                        SettingsScreen(
+                                            lang = language,
+                                            settings = appSettings,
+                                            accountLabel = firebaseAuth?.currentUser?.email
+                                                ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
+                                            onBack = { showSettings = false },
+                                            onSettingsChange = ::updateSettings,
+                                            onReminderTime = ::chooseReminderTime,
+                                            onOpenAccount = { showAccountInfo = true },
+                                            onResetData = {
+                                                scope.launch {
+                                                    applicationContext.axiomStore.edit { prefs ->
+                                                        prefs.remove(XP_KEY)
+                                                        prefs.remove(DONE_KEY)
+                                                        prefs.remove(STREAK_KEY)
+                                                        prefs.remove(DAILY_DONE_KEY)
+                                                        prefs.remove(DAILY_DATE_KEY)
+                                                        prefs.remove(LAST_STUDY_DAY_KEY)
+                                                        prefs.remove(SKILL_STATE_KEY)
+                                                    }
+                                                    engineState = emptyMap()
+                                                    xp = 0
+                                                    lessonsDone = 0
+                                                    streak = 0
+                                                    dailyDone = 0
+                                                }
                                             }
-                                        }
-                                    )
+                                        )
+                                    } else {
+                                        ProfileScreen(
+                                            lang = language,
+                                            guestId = guestId,
+                                            accountLabel = firebaseAuth?.currentUser?.email
+                                                ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
+                                            onAccountInfo = { showAccountInfo = true },
+                                            onOpenSettings = { showSettings = true },
+                                            xp = xp,
+                                            done = lessonsDone,
+                                            onLanguage = { newLanguage ->
+                                                language = newLanguage
+                                                scope.launch {
+                                                    applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -574,64 +612,9 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AxiomMascot(modifier: Modifier = Modifier, owl: Boolean = false) {
-    val transition = rememberInfiniteTransition(label = if (owl) "nova-bob" else "finn-bob")
-    val bob by transition.animateFloat(-3f, 3f, infiniteRepeatable(tween(1050, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "mascot-bob")
-    val tilt by transition.animateFloat(-2f, 2f, infiniteRepeatable(tween(1700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "mascot-tilt")
-    Canvas(modifier.graphicsLayer { translationY = bob; rotationZ = tilt }) {
-        val scale = minOf(size.width, size.height) / 120f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        fun p(x: Float, y: Float) = Offset(cx + x * scale, cy + y * scale)
-        if (!owl) {
-            drawCircle(Color(0xFFE87535), 43f * scale, p(0f, 4f))
-            val leftEar = Path().apply { moveTo(p(-34f,-22f).x,p(-34f,-22f).y); lineTo(p(-43f,-57f).x,p(-43f,-57f).y); lineTo(p(-10f,-39f).x,p(-10f,-39f).y); close() }
-            val rightEar = Path().apply { moveTo(p(10f,-39f).x,p(10f,-39f).y); lineTo(p(43f,-57f).x,p(43f,-57f).y); lineTo(p(34f,-22f).x,p(34f,-22f).y); close() }
-            drawPath(leftEar, Color(0xFFE87535)); drawPath(rightEar, Color(0xFFE87535))
-            val innerL = Path().apply { moveTo(p(-34f,-31f).x,p(-34f,-31f).y); lineTo(p(-39f,-49f).x,p(-39f,-49f).y); lineTo(p(-22f,-39f).x,p(-22f,-39f).y); close() }
-            val innerR = Path().apply { moveTo(p(22f,-39f).x,p(22f,-39f).y); lineTo(p(39f,-49f).x,p(39f,-49f).y); lineTo(p(34f,-31f).x,p(34f,-31f).y); close() }
-            drawPath(innerL, Color(0xFFF7B1A0)); drawPath(innerR, Color(0xFFF7B1A0))
-            drawCircle(Color(0xFFFFF3DE), 30f * scale, p(0f, 17f))
-            drawCircle(Color(0xFFFFF3DE), 16f * scale, p(-23f, 13f)); drawCircle(Color(0xFFFFF3DE), 16f * scale, p(23f, 13f))
-            drawCircle(Color(0xFF27354B), 3.2f * scale, p(-15f,-3f)); drawCircle(Color(0xFF27354B), 3.2f * scale, p(15f,-3f))
-            drawCircle(Color.White, 1.2f * scale, p(-14f,-4f)); drawCircle(Color.White, 1.2f * scale, p(16f,-4f))
-            drawCircle(Color(0xFF27354B), 4f * scale, p(0f,17f))
-            drawCircle(Color(0xFFF58C8C).copy(alpha=.6f), 5f * scale, p(-30f,18f)); drawCircle(Color(0xFFF58C8C).copy(alpha=.6f), 5f * scale, p(30f,18f))
-            drawCircle(Color(0xFFE87535), 13f * scale, p(39f,34f)); drawCircle(Color(0xFFFFF3DE), 6f * scale, p(47f,29f))
-            drawLine(Color(0xFFB96A43), p(-36f,18f), p(-51f,15f), 1.8f * scale)
-            drawLine(Color(0xFFB96A43), p(-36f,24f), p(-50f,27f), 1.8f * scale)
-            drawLine(Color(0xFFB96A43), p(36f,18f), p(51f,15f), 1.8f * scale)
-            drawLine(Color(0xFFB96A43), p(36f,24f), p(50f,27f), 1.8f * scale)
-            drawLine(Color(0xFF27354B), p(-20f,-12f), p(-10f,-14f), 2.4f * scale)
-            drawLine(Color(0xFF27354B), p(10f,-14f), p(20f,-12f), 2.4f * scale)
-            drawLine(Color(0xFFA84C3D), p(-7f,28f), p(0f,31f), 1.8f * scale)
-            drawLine(Color(0xFFA84C3D), p(0f,31f), p(7f,28f), 1.8f * scale)
-            drawCircle(Color(0xFFFFD166), 4f * scale, p(53f,-43f))
-            drawCircle(Color(0xFFFFD166), 2f * scale, p(60f,-35f))
-        } else {
-            val body = Path().apply { moveTo(p(-42f,37f).x,p(-42f,37f).y); cubicTo(p(-49f,-20f).x,p(-49f,-20f).y,p(-26f,-48f).x,p(-26f,-48f).y,p(0f,-43f).x,p(0f,-43f).y); cubicTo(p(28f,-50f).x,p(28f,-50f).y,p(49f,-16f).x,p(49f,-16f).y,p(42f,37f).x,p(42f,37f).y); close() }
-            drawPath(body, Color(0xFF397EAE))
-            drawCircle(Color(0xFFFFF3DE), 20f * scale, p(-17f,-3f)); drawCircle(Color(0xFFFFF3DE), 20f * scale, p(17f,-3f))
-            drawCircle(Color(0xFF27354B), 5f * scale, p(-15f,-2f)); drawCircle(Color(0xFF27354B), 5f * scale, p(15f,-2f))
-            drawCircle(Color.White, 2f * scale, p(-16f,-4f)); drawCircle(Color.White, 2f * scale, p(14f,-4f))
-            val beak = Path().apply { moveTo(p(-7f,9f).x,p(-7f,9f).y); lineTo(p(7f,9f).x,p(7f,9f).y); lineTo(p(0f,19f).x,p(0f,19f).y); close() }
-            drawPath(beak, Color(0xFFFFC857))
-            drawCircle(Color(0xFF397EAE), 13f * scale, p(-39f,28f)); drawCircle(Color(0xFF397EAE), 13f * scale, p(39f,28f))
-            drawCircle(Color(0xFFFFC857), 7f * scale, p(-20f,43f)); drawCircle(Color(0xFFFFC857), 7f * scale, p(20f,43f))
-            drawCircle(Color(0xFFFFF3DE), 24f * scale, p(0f,24f))
-            drawLine(Color(0xFF27354B), p(-24f,-14f), p(-13f,-17f), 2.6f * scale)
-            drawLine(Color(0xFF27354B), p(13f,-17f), p(24f,-14f), 2.6f * scale)
-            drawLine(Color(0xFF245D81), p(-45f,10f), p(-34f,19f), 2.4f * scale)
-            drawLine(Color(0xFF245D81), p(45f,10f), p(34f,19f), 2.4f * scale)
-            drawCircle(Color(0xFFFFD166), 4f * scale, p(47f,-48f))
-        }
-    }
-}
-
-@Composable
 private fun AxiomTopBar(language: Lang, onLanguage: (Lang) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().background(currentPalette.surface).padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AxiomLogo(42)
@@ -678,7 +661,7 @@ private fun AxiomLogo(size: Int) {
 
 @Composable
 private fun AxiomBottomBar(lang: Lang, selected: Tab, onSelect: (Tab) -> Unit) {
-    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
+    NavigationBar(containerColor = currentPalette.surface, tonalElevation = 8.dp) {
         NavigationBarItem(
             selected = selected == Tab.PATH,
             onClick = { onSelect(Tab.PATH) },
