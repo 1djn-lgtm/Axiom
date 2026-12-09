@@ -77,7 +77,7 @@ private val AxiomCanvas = Color(0xFFF4F7FB)
 private val AxiomLine = Color(0xFFE6ECF3)
 private val AxiomOrange = Color(0xFFFFA52E)
 
-private fun tr(lang: Lang, ru: String, en: String, zh: String): String =
+internal fun tr(lang: Lang, ru: String, en: String, zh: String): String =
     when (lang) { Lang.RU -> ru; Lang.EN -> en; Lang.ZH -> zh }
 
 internal data class Question(
@@ -94,42 +94,6 @@ internal data class Question(
     val misconceptionTags: List<String> = emptyList(),
     val estimatedSeconds: Int = 30
 )
-
-private fun questions(lang: Lang, subject: Subject): List<Question> {
-    return if (subject == Subject.MATH) listOf(
-        Question(
-            tr(lang, "Сколько будет 7 + 5?", "What is 7 + 5?", "7 + 5 等于多少？"),
-            listOf("10", "12", "13", "14"), 1,
-            tr(lang, "7 + 5 = 12. Можно прибавить 3 до 10, а затем ещё 2.", "7 + 5 = 12. Add 3 to reach 10, then add 2 more.", "7 + 5 = 12。先加 3 得到 10，再加 2。")
-        ),
-        Question(
-            tr(lang, "Чему равно 15 − 6?", "What is 15 − 6?", "15 − 6 等于多少？"),
-            listOf("7", "8", "9", "10"), 2,
-            tr(lang, "15 − 6 = 9. Проверка: 9 + 6 = 15.", "15 − 6 = 9. Check: 9 + 6 = 15.", "15 − 6 = 9。验算：9 + 6 = 15。")
-        ),
-        Question(
-            tr(lang, "Какое число больше?", "Which number is greater?", "哪个数更大？"),
-            listOf("8", "6", "5", "3"), 0,
-            tr(lang, "8 больше 6, 5 и 3.", "8 is greater than 6, 5 and 3.", "8 大于 6、5 和 3。")
-        )
-    ) else listOf(
-        Question(
-            tr(lang, "Чем измеряют длину карандаша?", "What can you use to measure a pencil?", "用什么测量铅笔的长度？"),
-            listOf("Линейка", "Часы", "Весы", "Термометр"), 0,
-            tr(lang, "Линейка помогает измерять длину. Обычно результат записывают в сантиметрах.", "A ruler measures length. The result is often written in centimetres.", "尺子可以测量长度，结果通常用厘米表示。")
-        ),
-        Question(
-            tr(lang, "Что произойдёт с неподвижным мячом, если его толкнуть?", "What happens when you push a ball at rest?", "推动静止的球会发生什么？"),
-            listOf("Он начнёт двигаться", "Он станет тяжелее", "Он исчезнет", "Ничего не изменится"), 0,
-            tr(lang, "Толчок может изменить движение тела: неподвижный мяч начнёт двигаться.", "A push can change an object's motion: a ball at rest starts moving.", "推力可以改变物体的运动状态：静止的球会开始运动。")
-        ),
-        Question(
-            tr(lang, "Что нужно, чтобы увидеть предмет?", "What do you need to see an object?", "看见物体需要什么？"),
-            listOf("Только звук", "Свет", "Только тепло", "Магнит"), 1,
-            tr(lang, "Чтобы увидеть предмет, свет от него должен попасть в наши глаза.", "To see an object, light from it must reach our eyes.", "要看见物体，来自物体的光必须进入我们的眼睛。")
-        )
-    )
-}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -148,6 +112,8 @@ class MainActivity : ComponentActivity() {
             var selectedGrade by remember { mutableIntStateOf(1) }
             var lessonActive by remember { mutableStateOf(false) }
             var activeSubject by remember { mutableStateOf(Subject.MATH) }
+            var activeGrade by remember { mutableIntStateOf(1) }
+            var activeQuestions by remember { mutableStateOf<List<Question>>(emptyList()) }
             var questionIndex by remember { mutableIntStateOf(0) }
             var selectedAnswer by remember { mutableIntStateOf(-1) }
             var answerChecked by remember { mutableStateOf(false) }
@@ -186,7 +152,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = palette) {
                 Surface(Modifier.fillMaxSize(), color = AxiomCanvas) {
                     if (lessonActive) {
-                        val lessonQuestions = questions(language, activeSubject)
+                        val lessonQuestions = activeQuestions
                         val currentQuestion = lessonQuestions[questionIndex.coerceIn(0, lessonQuestions.lastIndex)]
                         LessonScreen(
                             lang = language,
@@ -276,6 +242,8 @@ class MainActivity : ComponentActivity() {
                                         onGrade = { selectedGrade = it },
                                         onStart = { subject ->
                                             activeSubject = subject
+                                            activeGrade = selectedGrade
+                                            activeQuestions = QuestionBank.build(language, subject, selectedGrade).shuffled().take(10)
                                             questionIndex = 0
                                             selectedAnswer = -1
                                             answerChecked = false
@@ -284,8 +252,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Tab.PRACTICE -> PracticeScreen(
                                         lang = language,
+                                        grade = selectedGrade,
                                         onStart = { subject ->
                                             activeSubject = subject
+                                            activeGrade = selectedGrade
+                                            activeQuestions = QuestionBank.build(language, subject, selectedGrade).shuffled().take(10)
                                             questionIndex = 0
                                             selectedAnswer = -1
                                             answerChecked = false
@@ -601,8 +572,8 @@ private fun PathScreen(
             SubjectLessonCard(
                 lang = lang,
                 subject = Subject.MATH,
-                progress = if (grade == 1) done else 0,
-                enabled = grade == 1,
+                progress = done,
+                enabled = true,
                 title = tr(lang, "Математика", "Mathematics", "数学"),
                 description = tr(lang, "Числа, логика и первые открытия", "Numbers, logic and first discoveries", "数字、逻辑与第一次发现"),
                 badge = tr(lang, "РАЗДЕЛ 01", "UNIT 01", "单元 01"),
@@ -613,8 +584,8 @@ private fun PathScreen(
             SubjectLessonCard(
                 lang = lang,
                 subject = Subject.PHYSICS,
-                progress = 0,
-                enabled = grade == 1,
+                progress = done,
+                enabled = true,
                 title = tr(lang, "Физика", "Physics", "物理"),
                 description = tr(lang, "Движение, измерения и энергия", "Motion, measurement and energy", "运动、测量与能量"),
                 badge = tr(lang, "РАЗДЕЛ 01", "UNIT 01", "单元 01"),
@@ -726,7 +697,7 @@ private fun RoadmapNote(lang: Lang) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr(lang, "Большая программа Axiom", "The Axiom curriculum", "Axiom 完整课程体系"), color = AxiomNavy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(
-                    tr(lang, "Маршрут рассчитан на 1–11 классы, колледж, университет и олимпиадную математику и физику. Сейчас доступен демонстрационный первый раздел; остальные темы будут добавляться последовательно.", "The roadmap covers grades 1–11, college, university and olympiad mathematics and physics. The first demo unit is playable now; further units will be added in stages.", "学习路线覆盖 1–11 年级、学院、大学以及数学和物理竞赛。目前可体验第一个示范单元，其余内容将逐步加入。"),
+                    tr(lang, "Для каждого уровня доступны 50 параметризованных заданий по математике и 50 по физике. Задания имеют теги темы, навыка, сложности и экзаменационной траектории; привязка к национальным стандартам требует выбора страны.", "Each level has 50 parameterized mathematics tasks and 50 physics tasks. Items include topic, skill, difficulty and exam-track tags; exact national-standard mapping requires a country selection.", "每个阶段均有 50 道数学题和 50 道物理题，并带有主题、技能、难度和考试方向标签；精确对齐国家课程标准需要先选择国家。"),
                     color = AxiomNavy, fontSize = 11.sp, lineHeight = 16.sp
                 )
             }
@@ -735,7 +706,7 @@ private fun RoadmapNote(lang: Lang) {
 }
 
 @Composable
-private fun PracticeScreen(lang: Lang, onStart: (Subject) -> Unit) {
+private fun PracticeScreen(lang: Lang, grade: Int, onStart: (Subject) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -754,7 +725,7 @@ private fun PracticeScreen(lang: Lang, onStart: (Subject) -> Unit) {
             ) {
                 Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(tr(lang, "ЕЖЕДНЕВНЫЙ ВЫЗОВ", "DAILY CHALLENGE", "每日挑战"), color = Color(0xFF9FE8D6), fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
-                    Text(tr(lang, "Три задачи.\nОдин сильный мозг.", "Three questions.\nOne stronger mind.", "三道题目，\n练就更强大脑。"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
+                    Text(tr(lang, "Десять задач.\nОдин сильный мозг.", "Ten questions.\nOne stronger mind.", "十道题目，\n练就更强大脑。"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
                     Text(tr(lang, "Выбери предмет и начни тренировку.", "Choose a subject and start a round.", "选择科目，开始练习。"), color = Color(0xFFD8E5F0), fontSize = 12.sp)
                 }
             }
@@ -763,7 +734,7 @@ private fun PracticeScreen(lang: Lang, onStart: (Subject) -> Unit) {
             SubjectLessonCard(lang, Subject.MATH, 0, true,
                 tr(lang, "Математика", "Mathematics", "数学"),
                 tr(lang, "Счёт и логические задачи", "Arithmetic and logic puzzles", "计算与逻辑题"),
-                tr(lang, "3 ЗАДАНИЯ", "3 QUESTIONS", "3 道题")
+                tr(lang, "10 ЗАДАНИЙ", "10 QUESTIONS", "10 道题")
             ) { onStart(Subject.MATH) }
         }
         item {
@@ -775,7 +746,7 @@ private fun PracticeScreen(lang: Lang, onStart: (Subject) -> Unit) {
         }
         item {
             Text(
-                tr(lang, "Каждый раунд состоит из трёх заданий с подсказкой-объяснением после ответа.", "Each round contains three questions with an explanation after every answer.", "每轮包含三道题，每次作答后都会显示讲解。"),
+                tr(lang, "Раунд выбирает 10 заданий из банка выбранного класса и показывает объяснение после каждого ответа.", "Each round selects 10 tasks from the chosen grade bank and explains every answer.", "每轮从所选年级题库中抽取 10 道题，并在每次作答后显示讲解。"),
                 color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp
             )
         }
