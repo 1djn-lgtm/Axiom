@@ -18,8 +18,8 @@ android {
         applicationId = "com.axiom.learn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         buildConfigField("String", "AXIOM_FIREBASE_API_KEY", "\"$firebaseApiKey\"")
         buildConfigField("String", "AXIOM_FIREBASE_APP_ID", "\"$firebaseAppId\"")
         buildConfigField("String", "AXIOM_FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
