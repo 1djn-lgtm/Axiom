@@ -16,7 +16,7 @@ internal data class SkillMemory(
     val misses: Int,
     val intervalMinutes: Int,
     val dueAtEpochMs: Long,
-    val reviewQuestionKey: String
+    val reviewQuestionKeys: String
 )
 
 /**
@@ -35,7 +35,7 @@ internal object LearningEngine {
         "${question.grade}~${question.topic}~${question.prompt.hashCode()}"
 
     fun pendingReviewCount(state: Map<String, SkillMemory>, subject: Subject): Int =
-        state.values.count { it.subject == subject && it.misses > 0 && it.reviewQuestionKey.isNotBlank() }
+        state.values.filter { it.subject == subject && it.misses > 0 }.sumOf { reviewKeys(it).size }
 
     fun recordAnswer(
         state: Map<String, SkillMemory>,
@@ -65,6 +65,12 @@ internal object LearningEngine {
             else -> oldMisses
         }
         val nextRepetitions = if (correct) (old?.repetitions ?: 0) + 1 else 0
+        val previousReviewKeys = old?.let(::reviewKeys).orEmpty()
+        val nextReviewKeys = when {
+            !correct -> (previousReviewKeys + questionKey(question)).distinct().takeLast(5)
+            question.isReview -> previousReviewKeys.filterNot { it == questionKey(question) }
+            else -> previousReviewKeys
+        }
         val intervalMinutes = if (correct) {
             when (nextRepetitions) {
                 1 -> 24 * 60
@@ -92,7 +98,7 @@ internal object LearningEngine {
             misses = nextMisses,
             intervalMinutes = intervalMinutes,
             dueAtEpochMs = nowEpochMs + intervalMinutes * MINUTE_MS,
-            reviewQuestionKey = questionKey(question)
+            reviewQuestionKeys = nextReviewKeys.joinToString(",")
         )
         return state + (key to memory)
     }
@@ -109,9 +115,9 @@ internal object LearningEngine {
 
         val dueReviews = state.values
             .asSequence()
-            .filter { it.subject == subject && it.reviewQuestionKey.isNotBlank() && it.dueAtEpochMs <= nowEpochMs }
+            .filter { it.subject == subject && it.reviewQuestionKeys.isNotBlank() && it.dueAtEpochMs <= nowEpochMs }
             .sortedBy { it.dueAtEpochMs }
-            .mapNotNull { findQuestion(lang, it)?.copy(isReview = true) }
+            .flatMap { memory -> reviewKeys(memory).mapNotNull { findQuestion(lang, memory, it)?.copy(isReview = true) } }
             .distinctBy(::questionKey)
             .take(count)
             .toList()
@@ -154,7 +160,7 @@ internal object LearningEngine {
         if (count <= 0) return emptyList()
         return state.values
             .asSequence()
-            .filter { it.subject == subject && it.misses > 0 && it.reviewQuestionKey.isNotBlank() }
+            .filter { it.subject == subject && it.misses > 0 && it.reviewQuestionKeys.isNotBlank() }
             .sortedWith(compareByDescending<SkillMemory> { it.misses }.thenBy { it.dueAtEpochMs })
             .mapNotNull { findQuestion(lang, it)?.copy(isReview = true) }
             .distinctBy(::questionKey)
@@ -175,7 +181,7 @@ internal object LearningEngine {
                 memory.misses.toString(),
                 memory.intervalMinutes.toString(),
                 memory.dueAtEpochMs.toString(),
-                encode(memory.reviewQuestionKey)
+                encode(memory.reviewQuestionKeys)
             ).joinToString("|")
         }
         return (listOf(FORMAT_VERSION) + rows).joinToString("\n")
@@ -204,7 +210,7 @@ internal object LearningEngine {
                     misses = parts[7].toInt().coerceAtLeast(0),
                     intervalMinutes = parts[8].toInt().coerceAtLeast(0),
                     dueAtEpochMs = parts[9].toLong().coerceAtLeast(0L),
-                    reviewQuestionKey = decode(parts[10])
+                    reviewQuestionKeys = decode(parts[10])
                 )
                 keyFor(subject, grade, topic) to memory
             }.getOrNull()
@@ -214,11 +220,14 @@ internal object LearningEngine {
     private fun keyFor(subject: Subject, grade: Int, topic: String): String =
         "${subject.name}:$grade:$topic"
 
-    private fun findQuestion(lang: Lang, memory: SkillMemory): Question? {
+    private fun findQuestion(lang: Lang, memory: SkillMemory, taskKey: String): Question? {
         val bank = QuestionBank.build(lang, memory.subject, memory.grade)
-        return bank.firstOrNull { questionKey(it) == memory.reviewQuestionKey }
+        return bank.firstOrNull { questionKey(it) == taskKey }
             ?: bank.firstOrNull { it.topic == memory.topic }
     }
+
+    private fun reviewKeys(memory: SkillMemory): List<String> =
+        memory.reviewQuestionKeys.split(',').filter { it.isNotBlank() }
 
     private fun baselineDifficulty(grade: Int): Int = when (grade) {
         in 1..3 -> 1
