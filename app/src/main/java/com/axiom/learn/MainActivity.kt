@@ -160,6 +160,21 @@ internal data class Question(
     val isReview: Boolean = false
 )
 
+private fun friendlyAuthMessage(error: Exception?, lang: Lang): String {
+    val code = (error as? FirebaseAuthException)?.errorCode.orEmpty()
+    return when (code) {
+        "ERROR_EMAIL_ALREADY_IN_USE" -> tr(lang, "Этот адрес уже зарегистрирован. Попробуй войти.", "This email is already registered. Try signing in.", "此邮箱已注册，请尝试登录。")
+        "ERROR_INVALID_EMAIL" -> tr(lang, "Проверь адрес электронной почты.", "Check the email address.", "请检查邮箱地址。")
+        "ERROR_WEAK_PASSWORD" -> tr(lang, "Пароль слишком простой. Используй не менее 6 символов.", "Password is too weak. Use at least 6 characters.", "密码强度不足，请至少使用 6 个字符。")
+        "ERROR_WRONG_PASSWORD", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_LOGIN_CREDENTIALS" ->
+            tr(lang, "Неверная почта или пароль.", "Incorrect email or password.", "邮箱或密码不正确。")
+        "ERROR_TOO_MANY_REQUESTS" -> tr(lang, "Слишком много попыток. Попробуй позже.", "Too many attempts. Try again later.", "尝试次数过多，请稍后再试。")
+        "ERROR_NETWORK_REQUEST_FAILED" -> tr(lang, "Нет соединения. Проверь интернет и повтори попытку.", "Network error. Check your connection and try again.", "网络连接失败，请检查网络后重试。")
+        else -> error?.localizedMessage?.take(160)
+            ?: tr(lang, "Не удалось выполнить действие. Попробуй ещё раз.", "Something went wrong. Please try again.", "操作失败，请重试。")
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
