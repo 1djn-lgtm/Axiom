@@ -4,7 +4,14 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,6 +28,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +44,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.launch
 
 private val Context.axiomStore by preferencesDataStore(name = "axiom_progress")
@@ -44,6 +55,7 @@ private val DAILY_DONE_KEY = intPreferencesKey("daily_done")
 private val DAILY_DATE_KEY = stringPreferencesKey("daily_date")
 private val LAST_STUDY_DAY_KEY = stringPreferencesKey("last_study_day")
 private val LANG_KEY = stringPreferencesKey("language")
+private val GUEST_ID_KEY = stringPreferencesKey("guest_id")
 
 private fun dayStamp(offset: Int = 0): String {
     val calendar = Calendar.getInstance()
@@ -122,6 +134,8 @@ class MainActivity : ComponentActivity() {
             var lessonsDone by remember { mutableIntStateOf(0) }
             var streak by remember { mutableIntStateOf(0) }
             var dailyDone by remember { mutableIntStateOf(0) }
+            var guestId by remember { mutableStateOf("") }
+            var showAccountInfo by remember { mutableStateOf(false) }
             var hearts by remember { mutableIntStateOf(5) }
             var selectedGrade by remember { mutableIntStateOf(1) }
             var lessonActive by remember { mutableStateOf(false) }
@@ -133,6 +147,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 applicationContext.axiomStore.data.collect { prefs ->
                     xp = prefs[XP_KEY] ?: 0
+                    guestId = prefs[GUEST_ID_KEY] ?: ""
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
                         "EN" -> Lang.EN
@@ -143,6 +158,11 @@ class MainActivity : ComponentActivity() {
                     val lastDay = prefs[LAST_STUDY_DAY_KEY]
                     streak = if (lastDay == today || lastDay == dayStamp(-1)) prefs[STREAK_KEY] ?: 0 else 0
                     dailyDone = if (prefs[DAILY_DATE_KEY] == today) prefs[DAILY_DONE_KEY] ?: 0 else 0
+                    if (prefs[GUEST_ID_KEY] == null) {
+                        val newGuestId = UUID.randomUUID().toString()
+                        applicationContext.axiomStore.edit { it[GUEST_ID_KEY] = newGuestId }
+                        guestId = newGuestId
+                    }
                 }
             }
 
@@ -267,6 +287,8 @@ class MainActivity : ComponentActivity() {
                                     Tab.AWARDS -> AwardsScreen(lang = language, xp = xp, done = lessonsDone)
                                     Tab.PROFILE -> ProfileScreen(
                                         lang = language,
+                                        guestId = guestId,
+                                        onAccountInfo = { showAccountInfo = true },
                                         xp = xp,
                                         done = lessonsDone,
                                         onLanguage = { newLanguage ->
@@ -281,7 +303,54 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (showAccountInfo) {
+                    AlertDialog(
+                        onDismissRequest = { showAccountInfo = false },
+                        title = { Text(tr(language, "Аккаунт Axiom", "Axiom account", "Axiom 账户")) },
+                        text = { Text(tr(language, "Сейчас ты можешь заниматься как гость: прогресс и уникальный ID хранятся на устройстве. Для безопасного входа по почте и синхронизации между устройствами нужно подключить проект Firebase. Я не буду имитировать вход или отправлять пароль в никуда.", "You can learn as a guest: progress and your unique ID are saved on this device. Secure email sign-in and cross-device sync need a Firebase project. Axiom will not fake a login or send your password nowhere.", "你现在可以访客身份学习：进度和唯一 ID 保存在本设备。安全邮箱登录和跨设备同步需要配置 Firebase 项目。Axiom 不会伪造登录或随意发送密码。")) },
+                        confirmButton = { TextButton(onClick = { showAccountInfo = false }) { Text(tr(language, "Понятно", "Got it", "知道了")) } }
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun AxiomMascot(modifier: Modifier = Modifier, owl: Boolean = false) {
+    val transition = rememberInfiniteTransition(label = if (owl) "nova-bob" else "finn-bob")
+    val bob by transition.animateFloat(-3f, 3f, infiniteRepeatable(tween(1050, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "mascot-bob")
+    val tilt by transition.animateFloat(-2f, 2f, infiniteRepeatable(tween(1700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "mascot-tilt")
+    Canvas(modifier.graphicsLayer { translationY = bob; rotationZ = tilt }) {
+        val scale = minOf(size.width, size.height) / 120f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        fun p(x: Float, y: Float) = Offset(cx + x * scale, cy + y * scale)
+        if (!owl) {
+            drawCircle(Color(0xFFE87535), 43f * scale, p(0f, 4f))
+            val leftEar = Path().apply { moveTo(p(-34f,-22f).x,p(-34f,-22f).y); lineTo(p(-43f,-57f).x,p(-43f,-57f).y); lineTo(p(-10f,-39f).x,p(-10f,-39f).y); close() }
+            val rightEar = Path().apply { moveTo(p(10f,-39f).x,p(10f,-39f).y); lineTo(p(43f,-57f).x,p(43f,-57f).y); lineTo(p(34f,-22f).x,p(34f,-22f).y); close() }
+            drawPath(leftEar, Color(0xFFE87535)); drawPath(rightEar, Color(0xFFE87535))
+            val innerL = Path().apply { moveTo(p(-34f,-31f).x,p(-34f,-31f).y); lineTo(p(-39f,-49f).x,p(-39f,-49f).y); lineTo(p(-22f,-39f).x,p(-22f,-39f).y); close() }
+            val innerR = Path().apply { moveTo(p(22f,-39f).x,p(22f,-39f).y); lineTo(p(39f,-49f).x,p(39f,-49f).y); lineTo(p(34f,-31f).x,p(34f,-31f).y); close() }
+            drawPath(innerL, Color(0xFFF7B1A0)); drawPath(innerR, Color(0xFFF7B1A0))
+            drawCircle(Color(0xFFFFF3DE), 30f * scale, p(0f, 17f))
+            drawCircle(Color(0xFFFFF3DE), 16f * scale, p(-23f, 13f)); drawCircle(Color(0xFFFFF3DE), 16f * scale, p(23f, 13f))
+            drawCircle(Color(0xFF27354B), 3.2f * scale, p(-15f,-3f)); drawCircle(Color(0xFF27354B), 3.2f * scale, p(15f,-3f))
+            drawCircle(Color.White, 1.2f * scale, p(-14f,-4f)); drawCircle(Color.White, 1.2f * scale, p(16f,-4f))
+            drawCircle(Color(0xFF27354B), 4f * scale, p(0f,17f))
+            drawCircle(Color(0xFFF58C8C).copy(alpha=.6f), 5f * scale, p(-30f,18f)); drawCircle(Color(0xFFF58C8C).copy(alpha=.6f), 5f * scale, p(30f,18f))
+            drawCircle(Color(0xFFE87535), 13f * scale, p(39f,34f)); drawCircle(Color(0xFFFFF3DE), 6f * scale, p(47f,29f))
+        } else {
+            val body = Path().apply { moveTo(p(-42f,37f).x,p(-42f,37f).y); cubicTo(p(-49f,-20f).x,p(-49f,-20f).y,p(-26f,-48f).x,p(-26f,-48f).y,p(0f,-43f).x,p(0f,-43f).y); cubicTo(p(28f,-50f).x,p(28f,-50f).y,p(49f,-16f).x,p(49f,-16f).y,p(42f,37f).x,p(42f,37f).y); close() }
+            drawPath(body, Color(0xFF397EAE))
+            drawCircle(Color(0xFFFFF3DE), 20f * scale, p(-17f,-3f)); drawCircle(Color(0xFFFFF3DE), 20f * scale, p(17f,-3f))
+            drawCircle(Color(0xFF27354B), 5f * scale, p(-15f,-2f)); drawCircle(Color(0xFF27354B), 5f * scale, p(15f,-2f))
+            drawCircle(Color.White, 2f * scale, p(-16f,-4f)); drawCircle(Color.White, 2f * scale, p(14f,-4f))
+            val beak = Path().apply { moveTo(p(-7f,9f).x,p(-7f,9f).y); lineTo(p(7f,9f).x,p(7f,9f).y); lineTo(p(0f,19f).x,p(0f,19f).y); close() }
+            drawPath(beak, Color(0xFFFFC857))
+            drawCircle(Color(0xFF397EAE), 13f * scale, p(-39f,28f)); drawCircle(Color(0xFF397EAE), 13f * scale, p(39f,28f))
+            drawCircle(Color(0xFFFFC857), 7f * scale, p(-20f,43f)); drawCircle(Color(0xFFFFC857), 7f * scale, p(20f,43f))
         }
     }
 }
@@ -448,6 +517,7 @@ private fun PathScreen(
                     Text(tr(lang, "ТВОЯ УЧЕБНАЯ ВСЕЛЕННАЯ", "YOUR LEARNING UNIVERSE", "你的学习宇宙"), color = Color(0xFFB7F5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                     Text(tr(lang, "Каждый шаг —\nновое открытие.", "Every step is\na new discovery.", "每一步，\n都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
                     Text(tr(lang, "Математика и физика — от азов до больших идей.", "Mathematics and physics, from basics to big ideas.", "从基础到前沿，探索数学与物理。"), color = Color(0xFFE4F2F4), fontSize = 12.sp)
+                    AxiomMascot(Modifier.align(Alignment.End).size(112.dp), owl = false)
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         HeroStat("⚡", "$xp XP")
                         HeroStat("🔥", tr(lang, "серия: $streak дн.", "$streak-day streak", "连续 $streak 天"))
@@ -752,7 +822,7 @@ private fun AwardsScreen(lang: Lang, xp: Int, done: Int) {
 }
 
 @Composable
-private fun ProfileScreen(lang: Lang, xp: Int, done: Int, onLanguage: (Lang) -> Unit) {
+private fun ProfileScreen(lang: Lang, xp: Int, done: Int, guestId: String, onAccountInfo: () -> Unit, onLanguage: (Lang) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(23.dp)) {
@@ -764,6 +834,26 @@ private fun ProfileScreen(lang: Lang, xp: Int, done: Int, onLanguage: (Lang) -> 
                         ProfileMetric(tr(lang, "ОПЫТ", "XP", "经验"), xp.toString())
                         ProfileMetric(tr(lang, "УРОКИ", "LESSONS", "课程"), done.toString())
                         ProfileMetric(tr(lang, "УРОВЕНЬ", "LEVEL", "等级"), (1 + xp / 100).toString())
+                    }
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AxiomMascot(Modifier.size(64.dp), owl = false)
+                        Column(Modifier.weight(1f)) {
+                            Text(tr(lang, "Гостевой профиль", "Guest profile", "访客档案"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            Text(tr(lang, "Прогресс сохраняется на этом устройстве", "Progress is saved on this device", "学习进度保存在本设备"), color = AxiomMuted, fontSize = 10.sp)
+                        }
+                        Icon(Icons.Filled.Shield, null, tint = AxiomGreen)
+                    }
+                    Text(tr(lang, "ID гостя: ${guestId.takeLast(8)}", "Guest ID: ${guestId.takeLast(8)}", "访客 ID：${guestId.takeLast(8)}"), color = AxiomMuted, fontSize = 11.sp)
+                    OutlinedButton(onClick = onAccountInfo, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.PersonAdd, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr(lang, "Войти или создать аккаунт", "Sign in or create account", "登录或创建账户"))
                     }
                 }
             }
