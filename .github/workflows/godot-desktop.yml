@@ -25,7 +25,7 @@ jobs:
       - name: Export Windows desktop build
         run: |
           mkdir -p engine/build
-          godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path engine --export-release "Windows Desktop" engine/build/Axiom.exe
+          godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path engine --export-release "Windows Desktop" build/Axiom.exe
       - uses: actions/upload-artifact@v4
         with:
           name: axiom-windows-desktop
