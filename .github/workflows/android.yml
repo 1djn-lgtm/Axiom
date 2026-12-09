@@ -1,8 +1,5 @@
 name: Android CI
 
-concurrency:
-  group: axiom-android-${{ github.ref }}
-  cancel-in-progress: true
 on:
   push:
     branches: [ main ]
