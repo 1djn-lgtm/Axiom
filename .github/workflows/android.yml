@@ -21,7 +21,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - run: gradle :app:assembleDebug --stacktrace
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+        env:
+          AXIOM_FIREBASE_API_KEY: ${{ secrets.AXIOM_FIREBASE_API_KEY }}
+          AXIOM_FIREBASE_APP_ID: ${{ secrets.AXIOM_FIREBASE_APP_ID }}
+          AXIOM_FIREBASE_PROJECT_ID: ${{ secrets.AXIOM_FIREBASE_PROJECT_ID }}
+          AXIOM_FIREBASE_SENDER_ID: ${{ secrets.AXIOM_FIREBASE_SENDER_ID }}
       - uses: actions/upload-artifact@v4
         with:
           name: axiom-debug-apk
