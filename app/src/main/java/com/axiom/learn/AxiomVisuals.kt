@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 
 internal enum class AxiomMascotMood { HAPPY, THINKING, CELEBRATE }
 
+internal var AxiomAnimationsEnabled by androidx.compose.runtime.mutableStateOf(true)
+
 /** Illustrated Axiom companions with breathing, floating, tilt and sparkle animation. */
 @Composable
 internal fun AxiomMascot(
@@ -31,7 +33,7 @@ internal fun AxiomMascot(
     owl: Boolean = false,
     orbit: Boolean = false,
     mood: AxiomMascotMood = AxiomMascotMood.HAPPY,
-    animationsEnabled: Boolean = true
+    animationsEnabled: Boolean = AxiomAnimationsEnabled
 ) {
     val resource = when {
         orbit -> R.drawable.mascot_orbit
