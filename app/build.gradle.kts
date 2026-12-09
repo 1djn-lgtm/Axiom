@@ -1,13 +1,14 @@
-val firebaseApiKey = System.getenv("AXIOM_FIREBASE_API_KEY") ?: ""
-val firebaseAppId = System.getenv("AXIOM_FIREBASE_APP_ID") ?: ""
-val firebaseProjectId = System.getenv("AXIOM_FIREBASE_PROJECT_ID") ?: ""
-val firebaseSenderId = System.getenv("AXIOM_FIREBASE_SENDER_ID") ?: ""
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val firebaseApiKey = System.getenv("AXIOM_FIREBASE_API_KEY") ?: ""
+val firebaseAppId = System.getenv("AXIOM_FIREBASE_APP_ID") ?: ""
+val firebaseProjectId = System.getenv("AXIOM_FIREBASE_PROJECT_ID") ?: ""
+val firebaseSenderId = System.getenv("AXIOM_FIREBASE_SENDER_ID") ?: ""
+
 
 android {
     namespace = "com.axiom.learn"
@@ -17,7 +18,7 @@ android {
         applicationId = "com.axiom.learn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
+        versionCode = 3
         versionName = "0.3.0"
         buildConfigField("String", "AXIOM_FIREBASE_API_KEY", "\"$firebaseApiKey\"")
         buildConfigField("String", "AXIOM_FIREBASE_APP_ID", "\"$firebaseAppId\"")
