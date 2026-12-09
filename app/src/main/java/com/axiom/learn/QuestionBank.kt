@@ -162,13 +162,7 @@ internal object QuestionBank {
             .sortedBy { ((it.first * 7 + grade * 3 + family * 5 + variant) % 11) }
         val correct = ordered.indexOfFirst { it.second == format(clean) }
         val difficulty = when { grade <= 3 -> 1 + variant % 2; grade <= 6 -> 2 + variant % 2; grade <= 9 -> 3 + variant % 2; grade <= 11 -> 4; else -> 5 }
-        val exam = when {
-            grade in 9..11 -> listOf("OGE/EGE-style", "GCSE/IGCSE-style", "SAT/ACT-style", "Gaokao-style", "IB/AP-style")
-            grade == 12 -> listOf("College entrance foundations")
-            grade == 13 -> listOf("University placement foundations")
-            grade == 14 -> listOf("Olympiad training")
-            else -> listOf("School core skills")
-        }
+        val exam = RussianCurriculum.examTracks(subject, grade)
         return Question(
             prompt = prompt,
             choices = ordered.map { it.second },
@@ -178,9 +172,9 @@ internal object QuestionBank {
             topic = kind,
             difficulty = difficulty,
             skill = "${subject.name.lowercase()}.${kind}",
-            standard = "AXIOM-CORE-G$grade",
+            standard = RussianCurriculum.standardTag(grade),
             examTracks = exam,
-            misconceptionTags = listOf("sign_or_operation_error", "formula_substitution"),
+            misconceptionTags = RussianCurriculum.misconceptionTags(subject, kind),
             estimatedSeconds = when { grade <= 3 -> 25; grade <= 6 -> 40; grade <= 9 -> 55; else -> 75 }
         )
     }
@@ -189,4 +183,48 @@ internal object QuestionBank {
     private fun gcd(a: Int, b: Int): Int = if (b == 0) kotlin.math.abs(a) else gcd(b, a % b)
 
     private data class Generated(val prompt: String, val answer: Number, val er: String, val ee: String, val ez: String)
+}
+
+
+/** Russian school-stage and exam-track metadata based on official FIPI / FGOS structure. */
+internal object RussianCurriculum {
+    fun standardTag(grade: Int): String = when (grade) {
+        in 1..4 -> "RU-FGOS-NOO-G$grade"
+        in 5..9 -> "RU-FGOS-OOO-G$grade"
+        in 10..11 -> "RU-FGOS-SOO-G$grade"
+        12 -> "RU-SPO-FOUNDATION"
+        13 -> "RU-UNIVERSITY-FOUNDATION"
+        else -> "RU-OLYMPIAD"
+    }
+
+    fun examTracks(subject: Subject, grade: Int): List<String> = when (grade) {
+        in 1..3 -> listOf("RU-FGOS-NOO")
+        4 -> listOf("RU-FGOS-NOO", "ВПР-подобная практика")
+        in 5..8 -> listOf("RU-FGOS-OOO", "ВПР-подобная практика")
+        9 -> listOf("RU-FGOS-OOO", "ОГЭ-2027", "ГИА-9")
+        10 -> listOf("RU-FGOS-SOO", "ЕГЭ-2027: подготовка")
+        11 -> if (subject == Subject.MATH) {
+            listOf("RU-FGOS-SOO", "ЕГЭ-2027: базовая математика", "ЕГЭ-2027: профильная математика")
+        } else {
+            listOf("RU-FGOS-SOO", "ЕГЭ-2027: физика")
+        }
+        12 -> listOf("Российское СПО: фундаментальная подготовка")
+        13 -> listOf("Университетская подготовка")
+        else -> listOf("Олимпиадная подготовка")
+    }
+
+    fun misconceptionTags(subject: Subject, kind: String): List<String> = when {
+        kind in setOf("add", "subtract", "negative") -> listOf("sign_error", "place_value_error")
+        kind in setOf("fraction", "fraction_add", "percent", "ratio", "proportion") -> listOf("fraction_model_error", "proportion_error")
+        kind in setOf("linear", "system", "quadratic") -> listOf("inverse_operation_error", "equation_balance_error")
+        kind in setOf("area", "perimeter", "volume", "triangle", "geometry", "pythagoras") -> listOf("formula_selection_error", "unit_error")
+        kind in setOf("speed", "distance", "acceleration", "kinematics", "force", "work", "power", "energy") ->
+            listOf("formula_substitution_error", "unit_conversion_error")
+        kind in setOf("ohm", "voltage", "resistance", "electric_power", "electricity", "coulomb", "field") ->
+            listOf("formula_rearrangement_error", "unit_prefix_error")
+        else -> listOf(
+            if (subject == Subject.MATH) "algebraic_transformation_error" else "physical_model_error",
+            "formula_substitution_error"
+        )
+    }
 }
