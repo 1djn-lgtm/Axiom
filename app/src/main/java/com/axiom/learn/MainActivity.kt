@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
             var dailyDone by remember { mutableIntStateOf(0) }
             var guestId by remember { mutableStateOf("") }
             var showAccountInfo by remember { mutableStateOf(false) }
+            var showLessonComplete by remember { mutableStateOf(false) }
             var accountEmail by remember { mutableStateOf("") }
             var accountPassword by remember { mutableStateOf("") }
             var accountMessage by remember { mutableStateOf("") }
@@ -227,6 +228,7 @@ class MainActivity : ComponentActivity() {
                                     lessonActive = false
                                     tab = Tab.PATH
                                     questionIndex = 0
+                                    showLessonComplete = true
                                 } else {
                                     questionIndex += 1
                                 }
@@ -304,6 +306,24 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                if (showLessonComplete) {
+                    AlertDialog(
+                        onDismissRequest = { showLessonComplete = false },
+                        icon = { AxiomMascot(Modifier.size(104.dp), owl = false) },
+                        title = { Text(tr(language, "Урок пройден!", "Lesson complete!", "课程完成！")) },
+                        text = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("+100 XP", color = AxiomGreenDark, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                                Text(tr(language, "Финн гордится тобой. Ещё один шаг к большой цели!", "Finn is proud of you. One more step toward your goal!", "Finn 为你感到骄傲！你又向目标迈进了一步！"), color = AxiomMuted, textAlign = TextAlign.Center)
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = { showLessonComplete = false }) {
+                                Text(tr(language, "Продолжить", "Continue", "继续"))
+                            }
+                        }
+                    )
                 }
                 if (showAccountInfo) {
                     AlertDialog(
