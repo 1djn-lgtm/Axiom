@@ -97,7 +97,8 @@ internal data class Question(
     val standard: String = "AXIOM-CORE",
     val examTracks: List<String> = emptyList(),
     val misconceptionTags: List<String> = emptyList(),
-    val estimatedSeconds: Int = 30
+    val estimatedSeconds: Int = 30,
+    val isReview: Boolean = false
 )
 
 class MainActivity : ComponentActivity() {
