@@ -58,7 +58,8 @@ internal data class AxiomSettings(
     val darkTheme: Boolean = false,
     val dailyReminderEnabled: Boolean = false,
     val reminderHour: Int = 19,
-    val reminderMinute: Int = 0
+    val reminderMinute: Int = 0,
+    val dailyGoal: Int = 3
 )
 
 @Composable
@@ -155,6 +156,28 @@ internal fun SettingsScreen(
                     checked = settings.hapticsEnabled,
                     onCheckedChange = { onSettingsChange(settings.copy(hapticsEnabled = it)) }
                 )
+            }
+        }
+        item {
+            SettingsSection(
+                title = tr(lang, "Учебная цель", "Daily study goal", "每日学习目标"),
+                subtitle = tr(lang, "Сколько завершённых уроков хочешь сделать за день", "Choose how many lessons you want to finish each day", "设置每天希望完成的课程数")
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 3, 5).forEach { goal ->
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { onSettingsChange(settings.copy(dailyGoal = goal)) },
+                            shape = RoundedCornerShape(13.dp),
+                            color = if (settings.dailyGoal == goal) AxiomGreen.copy(alpha = .14f) else AxiomCanvas,
+                            border = if (settings.dailyGoal == goal) BorderStroke(1.dp, AxiomGreen) else null
+                        ) {
+                            Column(Modifier.padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(goal.toString(), color = if (settings.dailyGoal == goal) AxiomGreenDark else AxiomInk, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                                Text(tr(lang, "уроков", "lessons", "节课"), color = AxiomMuted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
             }
         }
         item {
