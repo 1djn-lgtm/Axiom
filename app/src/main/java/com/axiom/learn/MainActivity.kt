@@ -61,6 +61,7 @@ private val DAILY_DATE_KEY = stringPreferencesKey("daily_date")
 private val LAST_STUDY_DAY_KEY = stringPreferencesKey("last_study_day")
 private val LANG_KEY = stringPreferencesKey("language")
 private val GUEST_ID_KEY = stringPreferencesKey("guest_id")
+private val SKILL_STATE_KEY = stringPreferencesKey("skill_state_v1")
 
 private fun dayStamp(offset: Int = 0): String {
     val calendar = Calendar.getInstance()
@@ -128,6 +129,25 @@ class MainActivity : ComponentActivity() {
             var questionIndex by remember { mutableIntStateOf(0) }
             var selectedAnswer by remember { mutableIntStateOf(-1) }
             var answerChecked by remember { mutableStateOf(false) }
+            var engineState by remember { mutableStateOf<Map<String, SkillMemory>>(emptyMap()) }
+
+            fun startLesson(subject: Subject, grade: Int, reviewOnly: Boolean = false) {
+                val questions = if (reviewOnly) {
+                    LearningEngine.buildReviewSession(language, subject, engineState)
+                } else {
+                    LearningEngine.buildSession(language, subject, grade, engineState)
+                }
+                if (questions.isNotEmpty()) {
+                    activeSubject = subject
+                    activeGrade = grade
+                    activeQuestions = questions
+                    questionIndex = 0
+                    selectedAnswer = -1
+                    answerChecked = false
+                    hearts = 5
+                    lessonActive = true
+                }
+            }
 
             LaunchedEffect(firebaseAuth) {
                 if (firebaseAuth != null && firebaseAuth.currentUser == null) {
@@ -138,6 +158,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 applicationContext.axiomStore.data.collect { prefs ->
                     xp = prefs[XP_KEY] ?: 0
+                    engineState = LearningEngine.deserialize(prefs[SKILL_STATE_KEY])
                     guestId = prefs[GUEST_ID_KEY] ?: ""
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
@@ -188,8 +209,17 @@ class MainActivity : ComponentActivity() {
                             },
                             onSelect = { selectedAnswer = it },
                             onCheck = {
+                                val wasCorrect = selectedAnswer == currentQuestion.correct
                                 answerChecked = true
-                                if (selectedAnswer != currentQuestion.correct) hearts = (hearts - 1).coerceAtLeast(0)
+                                if (!wasCorrect) hearts = (hearts - 1).coerceAtLeast(0)
+                                engineState = LearningEngine.recordAnswer(
+                                    engineState, activeSubject, currentQuestion, wasCorrect, System.currentTimeMillis()
+                                )
+                                scope.launch {
+                                    applicationContext.axiomStore.edit { prefs ->
+                                        prefs[SKILL_STATE_KEY] = LearningEngine.serialize(engineState)
+                                    }
+                                }
                             },
                             onRetry = {
                                 selectedAnswer = -1
@@ -266,28 +296,15 @@ class MainActivity : ComponentActivity() {
                                         dailyDone = dailyDone,
                                         grade = selectedGrade,
                                         onGrade = { selectedGrade = it },
-                                        onStart = { subject ->
-                                            activeSubject = subject
-                                            activeGrade = selectedGrade
-                                            activeQuestions = QuestionBank.build(language, subject, selectedGrade).shuffled().take(10)
-                                            questionIndex = 0
-                                            selectedAnswer = -1
-                                            answerChecked = false
-                                            lessonActive = true
-                                        }
+                                        onStart = { subject -> startLesson(subject, selectedGrade) }
                                     )
                                     Tab.PRACTICE -> PracticeScreen(
                                         lang = language,
                                         grade = selectedGrade,
-                                        onStart = { subject ->
-                                            activeSubject = subject
-                                            activeGrade = selectedGrade
-                                            activeQuestions = QuestionBank.build(language, subject, selectedGrade).shuffled().take(10)
-                                            questionIndex = 0
-                                            selectedAnswer = -1
-                                            answerChecked = false
-                                            lessonActive = true
-                                        }
+                                        mathMistakes = LearningEngine.pendingReviewCount(engineState, Subject.MATH),
+                                        physicsMistakes = LearningEngine.pendingReviewCount(engineState, Subject.PHYSICS),
+                                        onStart = { subject -> startLesson(subject, selectedGrade) },
+                                        onStartReview = { subject -> startLesson(subject, selectedGrade, reviewOnly = true) }
                                     )
                                     Tab.AWARDS -> AwardsScreen(lang = language, xp = xp, done = lessonsDone)
                                     Tab.PROFILE -> ProfileScreen(
@@ -423,6 +440,16 @@ private fun AxiomMascot(modifier: Modifier = Modifier, owl: Boolean = false) {
             drawCircle(Color(0xFF27354B), 4f * scale, p(0f,17f))
             drawCircle(Color(0xFFF58C8C).copy(alpha=.6f), 5f * scale, p(-30f,18f)); drawCircle(Color(0xFFF58C8C).copy(alpha=.6f), 5f * scale, p(30f,18f))
             drawCircle(Color(0xFFE87535), 13f * scale, p(39f,34f)); drawCircle(Color(0xFFFFF3DE), 6f * scale, p(47f,29f))
+            drawLine(Color(0xFFB96A43), p(-36f,18f), p(-51f,15f), 1.8f * scale)
+            drawLine(Color(0xFFB96A43), p(-36f,24f), p(-50f,27f), 1.8f * scale)
+            drawLine(Color(0xFFB96A43), p(36f,18f), p(51f,15f), 1.8f * scale)
+            drawLine(Color(0xFFB96A43), p(36f,24f), p(50f,27f), 1.8f * scale)
+            drawLine(Color(0xFF27354B), p(-20f,-12f), p(-10f,-14f), 2.4f * scale)
+            drawLine(Color(0xFF27354B), p(10f,-14f), p(20f,-12f), 2.4f * scale)
+            drawLine(Color(0xFFA84C3D), p(-7f,28f), p(0f,31f), 1.8f * scale)
+            drawLine(Color(0xFFA84C3D), p(0f,31f), p(7f,28f), 1.8f * scale)
+            drawCircle(Color(0xFFFFD166), 4f * scale, p(53f,-43f))
+            drawCircle(Color(0xFFFFD166), 2f * scale, p(60f,-35f))
         } else {
             val body = Path().apply { moveTo(p(-42f,37f).x,p(-42f,37f).y); cubicTo(p(-49f,-20f).x,p(-49f,-20f).y,p(-26f,-48f).x,p(-26f,-48f).y,p(0f,-43f).x,p(0f,-43f).y); cubicTo(p(28f,-50f).x,p(28f,-50f).y,p(49f,-16f).x,p(49f,-16f).y,p(42f,37f).x,p(42f,37f).y); close() }
             drawPath(body, Color(0xFF397EAE))
@@ -433,6 +460,12 @@ private fun AxiomMascot(modifier: Modifier = Modifier, owl: Boolean = false) {
             drawPath(beak, Color(0xFFFFC857))
             drawCircle(Color(0xFF397EAE), 13f * scale, p(-39f,28f)); drawCircle(Color(0xFF397EAE), 13f * scale, p(39f,28f))
             drawCircle(Color(0xFFFFC857), 7f * scale, p(-20f,43f)); drawCircle(Color(0xFFFFC857), 7f * scale, p(20f,43f))
+            drawCircle(Color(0xFFFFF3DE), 24f * scale, p(0f,24f))
+            drawLine(Color(0xFF27354B), p(-24f,-14f), p(-13f,-17f), 2.6f * scale)
+            drawLine(Color(0xFF27354B), p(13f,-17f), p(24f,-14f), 2.6f * scale)
+            drawLine(Color(0xFF245D81), p(-45f,10f), p(-34f,19f), 2.4f * scale)
+            drawLine(Color(0xFF245D81), p(45f,10f), p(34f,19f), 2.4f * scale)
+            drawCircle(Color(0xFFFFD166), 4f * scale, p(47f,-48f))
         }
     }
 }
@@ -599,6 +632,10 @@ private fun PathScreen(
                     Text(tr(lang, "ТВОЯ УЧЕБНАЯ ВСЕЛЕННАЯ", "YOUR LEARNING UNIVERSE", "你的学习宇宙"), color = Color(0xFFB7F5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                     Text(tr(lang, "Каждый шаг —\nновое открытие.", "Every step is\na new discovery.", "每一步，\n都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
                     Text(tr(lang, "Математика и физика — от азов до больших идей.", "Mathematics and physics, from basics to big ideas.", "从基础到前沿，探索数学与物理。"), color = Color(0xFFE4F2F4), fontSize = 12.sp)
+                    Text(
+                        tr(lang, "РОССИЯ • ФГОС НОО / ООО / СОО • ОГЭ / ЕГЭ 2027", "RUSSIA • FGOS • OGE / EGE 2027", "俄罗斯课程路线 • OGE / EGE 2027"),
+                        color = Color(0xFFB7F5E5), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp
+                    )
                     AxiomMascot(Modifier.align(Alignment.End).size(112.dp), owl = false)
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         HeroStat("⚡", "$xp XP")
@@ -609,6 +646,28 @@ private fun PathScreen(
         }
         item {
             DailyGoalCard(lang = lang, completed = dailyDone)
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, AxiomLine)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    AxiomMascot(Modifier.size(54.dp), owl = true)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(tr(lang, "Умная система обучения", "Adaptive learning engine", "自适应学习系统"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Text(
+                            tr(lang, "Сложность меняется по твоим ответам, а слабые темы возвращаются в повторение.", "Difficulty adapts to your answers; weak skills return for spaced review.", "难度会根据答题表现调整，薄弱知识点会再次出现。"),
+                            color = AxiomMuted, fontSize = 11.sp, lineHeight = 15.sp
+                        )
+                    }
+                }
+            }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -809,7 +868,7 @@ private fun RoadmapNote(lang: Lang) {
 }
 
 @Composable
-private fun PracticeScreen(lang: Lang, grade: Int, onStart: (Subject) -> Unit) {
+private fun PracticeScreen(lang: Lang, grade: Int, mathMistakes: Int, physicsMistakes: Int, onStart: (Subject) -> Unit, onStartReview: (Subject) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -830,6 +889,42 @@ private fun PracticeScreen(lang: Lang, grade: Int, onStart: (Subject) -> Unit) {
                     Text(tr(lang, "ЕЖЕДНЕВНЫЙ ВЫЗОВ", "DAILY CHALLENGE", "每日挑战"), color = Color(0xFF9FE8D6), fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
                     Text(tr(lang, "Десять задач.\nОдин сильный мозг.", "Ten questions.\nOne stronger mind.", "十道题目，\n练就更强大脑。"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
                     Text(tr(lang, "Выбери предмет и начни тренировку.", "Choose a subject and start a round.", "选择科目，开始练习。"), color = Color(0xFFD8E5F0), fontSize = 12.sp)
+                }
+            }
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7E9)),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.dp, Color(0xFFFFE1B3))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AxiomMascot(Modifier.size(58.dp), owl = true)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(tr(lang, "Вернись к сложным задачам", "Bring back the tricky questions", "重新练习难题"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            Text(tr(lang, "Ошибки не теряются — они возвращаются, пока навык не закрепится.", "Mistakes are saved and return until the skill sticks.", "错误会被保存，并在掌握前再次出现。"), color = AxiomMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = mathMistakes > 0,
+                            onClick = { onStartReview(Subject.MATH) },
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Text(tr(lang, "∑  Математика ($mathMistakes)", "∑  Math ($mathMistakes)", "∑ 数学 ($mathMistakes)"), fontSize = 10.sp)
+                        }
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = physicsMistakes > 0,
+                            onClick = { onStartReview(Subject.PHYSICS) },
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Text(tr(lang, "⚛  Физика ($physicsMistakes)", "⚛  Physics ($physicsMistakes)", "⚛ 物理 ($physicsMistakes)"), fontSize = 10.sp)
+                        }
+                    }
                 }
             }
         }
@@ -1019,7 +1114,19 @@ private fun LessonScreen(
             color = if (subject == Subject.MATH) AxiomGreenDark else AxiomBlue,
             fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, letterSpacing = 1.sp
         )
-        Text(tr(lang, "Тема: ${question.topic} • сложность ${question.difficulty}/5", "Topic: ${question.topic} • difficulty ${question.difficulty}/5", "主题：${question.topic} • 难度 ${question.difficulty}/5"), color = AxiomMuted, fontSize = 10.sp)
+        Text(tr(lang, "Тема: ${question.topic.replace('_', ' ')} • уровень сложности ${question.difficulty}/5", "Topic: ${question.topic.replace('_', ' ')} • adaptive difficulty ${question.difficulty}/5", "主题：${question.topic.replace('_', ' ')} • 难度 ${question.difficulty}/5"), color = AxiomMuted, fontSize = 10.sp)
+        if (question.isReview) {
+            Surface(
+                color = Color(0xFFFFE7C2),
+                shape = RoundedCornerShape(9.dp)
+            ) {
+                Text(
+                    tr(lang, "ПОВТОРЕНИЕ • РАБОТА НАД ОШИБКОЙ", "REVIEW • MISTAKE RETRIEVAL", "复习 • 错题回顾"),
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    color = Color(0xFF8B5515), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
         Text(question.prompt, color = AxiomInk, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
         Text(tr(lang, "Выбери правильный ответ", "Choose the correct answer", "选择正确答案"), color = AxiomMuted, fontSize = 12.sp)
         question.choices.forEachIndexed { choiceIndex, choice ->
