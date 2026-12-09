@@ -446,10 +446,7 @@ private fun PathScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(tr(lang, "ТВОЯ УЧЕБНАЯ ВСЕЛЕННАЯ", "YOUR LEARNING UNIVERSE", "你的学习宇宙"), color = Color(0xFFB7F5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                    Text(tr(lang, "Каждый шаг —
-новое открытие.", "Every step is
-a new discovery.", "每一步，
-都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(tr(lang, "Каждый шаг —\nновое открытие.", "Every step is\na new discovery.", "每一步，\n都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
                     Text(tr(lang, "Математика и физика — от азов до больших идей.", "Mathematics and physics, from basics to big ideas.", "从基础到前沿，探索数学与物理。"), color = Color(0xFFE4F2F4), fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         HeroStat("⚡", "$xp XP")
@@ -679,10 +676,7 @@ private fun PracticeScreen(lang: Lang, onStart: (Subject) -> Unit) {
             ) {
                 Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(tr(lang, "ЕЖЕДНЕВНЫЙ ВЫЗОВ", "DAILY CHALLENGE", "每日挑战"), color = Color(0xFF9FE8D6), fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
-                    Text(tr(lang, "Три задачи.
-Один сильный мозг.", "Three questions.
-One stronger mind.", "三道题目，
-练就更强大脑。"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
+                    Text(tr(lang, "Три задачи.\nОдин сильный мозг.", "Three questions.\nOne stronger mind.", "三道题目，\n练就更强大脑。"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
                     Text(tr(lang, "Выбери предмет и начни тренировку.", "Choose a subject and start a round.", "选择科目，开始练习。"), color = Color(0xFFD8E5F0), fontSize = 12.sp)
                 }
             }
