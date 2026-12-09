@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -987,9 +990,9 @@ private fun LessonScreen(
             Text("❤️ $hearts", Modifier.padding(start = 12.dp), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
         Text(
-            tr(lang, if (subject == Subject.MATH) "МАТЕМАТИКА • УРОК 1" else "ФИЗИКА • УРОК 1",
-                if (subject == Subject.MATH) "MATH • LESSON 1" else "PHYSICS • LESSON 1",
-                if (subject == Subject.MATH) "数学 • 第 1 课" else "物理 • 第 1 课"),
+            tr(lang, if (subject == Subject.MATH) "МАТЕМАТИКА • УРОВЕНЬ ${question.grade}" else "ФИЗИКА • УРОВЕНЬ ${question.grade}",
+                if (subject == Subject.MATH) "MATH • LEVEL ${question.grade}" else "PHYSICS • LEVEL ${question.grade}",
+                if (subject == Subject.MATH) "数学 • 阶段 ${question.grade}" else "物理 • 阶段 ${question.grade}"),
             color = if (subject == Subject.MATH) AxiomGreenDark else AxiomBlue,
             fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, letterSpacing = 1.sp
         )
@@ -1028,18 +1031,25 @@ private fun LessonScreen(
                 }
             }
         }
-        if (checked) {
+        AnimatedVisibility(
+            visible = checked,
+            enter = fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = tween(260)) { it / 4 }
+        ) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = if (correct) Color(0xFFE8F8DD) else Color(0xFFFFF1DF)),
                 shape = RoundedCornerShape(17.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        if (correct) tr(lang, "Отлично! +10 XP", "Great job! +10 XP", "太棒了！+10 经验") else tr(lang, "Разберёмся вместе", "Let's work it out", "让我们一起理解"),
-                        color = if (correct) AxiomGreenDark else Color(0xFF9A641A),
-                        fontWeight = FontWeight.ExtraBold, fontSize = 13.sp
-                    )
-                    Text(question.explanation, color = AxiomInk, fontSize = 12.sp, lineHeight = 17.sp)
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AxiomMascot(Modifier.size(66.dp), owl = !correct)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            if (correct) tr(lang, "Отлично! +10 XP", "Great job! +10 XP", "太棒了！+10 经验") else tr(lang, "Разберёмся вместе", "Let's work it out", "让我们一起理解"),
+                            color = if (correct) AxiomGreenDark else Color(0xFF9A641A),
+                            fontWeight = FontWeight.ExtraBold, fontSize = 13.sp
+                        )
+                        Text(question.explanation, color = AxiomInk, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
                 }
             }
         }
