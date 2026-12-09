@@ -1506,6 +1506,9 @@ private fun LessonScreen(
     selected: Int,
     checked: Boolean,
     hearts: Int,
+    soundEnabled: Boolean,
+    hapticsEnabled: Boolean,
+    animationsEnabled: Boolean,
     onClose: () -> Unit,
     onSelect: (Int) -> Unit,
     onCheck: () -> Unit,
@@ -1513,8 +1516,11 @@ private fun LessonScreen(
     onNext: () -> Unit
 ) {
     val correct = selected == question.correct
+    val view = LocalView.current
+    val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 40) }
+    DisposableEffect(toneGenerator) { onDispose { toneGenerator.release() } }
     Column(
-        Modifier.fillMaxSize().background(AxiomCanvas).padding(horizontal = 20.dp, vertical = 15.dp),
+        Modifier.fillMaxSize().background(AxiomCanvas).padding(horizontal = 20.dp, vertical = 15.dp).animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1556,7 +1562,7 @@ private fun LessonScreen(
                 checked && isCorrect -> Color(0xFFE8F8DD)
                 checked && isSelected && !isCorrect -> Color(0xFFFFE9E8)
                 isSelected -> Color(0xFFE8F4FF)
-                else -> Color.White
+                else -> currentPalette.surface
             }
             val stroke = when {
                 checked && isCorrect -> AxiomGreen
@@ -1583,14 +1589,21 @@ private fun LessonScreen(
         }
         AnimatedVisibility(
             visible = checked,
-            enter = fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = tween(260)) { it / 4 }
+            enter = if (animationsEnabled)
+                fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = tween(260)) { it / 4 }
+            else EnterTransition.None
         ) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = if (correct) Color(0xFFE8F8DD) else Color(0xFFFFF1DF)),
                 shape = RoundedCornerShape(17.dp)
             ) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AxiomMascot(Modifier.size(66.dp), owl = !correct)
+                    AxiomMascot(
+                        Modifier.size(66.dp),
+                        owl = !correct,
+                        mood = if (correct) AxiomMascotMood.CELEBRATE else AxiomMascotMood.THINKING,
+                        animationsEnabled = animationsEnabled
+                    )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
@@ -1605,13 +1618,27 @@ private fun LessonScreen(
         }
         Spacer(Modifier.weight(1f))
         Button(
-            onClick = when {
-                !checked -> onCheck
-                correct -> onNext
-                else -> onRetry
+            onClick = {
+                when {
+                    !checked -> {
+                        val answerWasCorrect = selected == question.correct
+                        if (hapticsEnabled) {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        }
+                        if (soundEnabled) {
+                            toneGenerator.startTone(
+                                if (answerWasCorrect) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK,
+                                115
+                            )
+                        }
+                        onCheck()
+                    }
+                    correct -> onNext()
+                    else -> onRetry()
+                }
             },
             enabled = selected >= 0,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp).animateContentSize(),
             shape = RoundedCornerShape(17.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AxiomGreen, disabledContainerColor = Color(0xFFB9DDA1))
         ) {
