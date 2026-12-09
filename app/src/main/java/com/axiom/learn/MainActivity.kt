@@ -983,7 +983,7 @@ private fun PathScreen(
         }
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
                 shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.dp, AxiomLine)
             ) {
@@ -1075,7 +1075,7 @@ private fun PathScreen(
         }
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1128,7 +1128,7 @@ private fun HeroStat(icon: String, label: String) {
 
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier, accent: Color) {
-    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = currentPalette.surface)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(label, color = AxiomMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
             Text(value, color = accent, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
@@ -1160,7 +1160,7 @@ private fun SubjectLessonCard(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White, disabledContainerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = currentPalette.surface, disabledContainerColor = currentPalette.surface)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1336,7 +1336,7 @@ private fun AwardsScreen(lang: Lang, xp: Int, done: Int) {
         }
         items(badges.size) { index ->
             val (emoji, name, unlocked) = badges[index]
-            Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = currentPalette.surface)) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).background(if (unlocked) Color(0xFFFFF3DB) else AxiomCanvas, CircleShape), contentAlignment = Alignment.Center) {
                         Text(if (unlocked) emoji else "🔒", fontSize = 22.sp)
