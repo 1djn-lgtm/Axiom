@@ -35,7 +35,7 @@ The `engine/` folder contains a Godot Engine 4.4.1 2D game-client foundation wit
 Guest mode works without registration and keeps progress on the device. To activate email accounts and cloud sync, follow [Firebase setup](docs/FIREBASE_SETUP.md), enable Anonymous and Email/Password sign-in in Firebase, create Firestore, publish `firestore.rules`, and add the four documented Firebase values as GitHub Actions secrets. No service-account key or private credential belongs in this repository.
 
 ## Build
-Android: Android SDK 35, JDK 17 and Gradle 8.11.1. CI runs:
+Android: Android SDK 35, JDK 17 and Gradle 8.14.4. CI runs:
 
 ```bash
 gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
