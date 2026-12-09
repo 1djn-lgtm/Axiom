@@ -1,6 +1,8 @@
 extends Control
 
-const FoxMascot = preload("res://scripts/fox_mascot.gd")
+const FinnTexture = preload("res://assets/mascot_finn.webp")
+const NovaTexture = preload("res://assets/mascot_nova.webp")
+const OrbitTexture = preload("res://assets/mascot_orbit.webp")
 const LearningEngine = preload("res://scripts/learning_engine.gd")
 const NAVY := Color("#172B4D")
 const GREEN := Color("#58CC02")
@@ -58,6 +60,12 @@ func _build_ui() -> void:
     brand.add_theme_font_size_override("font_size", 30)
     brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     header.add_child(brand)
+    var orbit_icon := TextureRect.new()
+    orbit_icon.texture = OrbitTexture
+    orbit_icon.custom_minimum_size = Vector2(48, 58)
+    orbit_icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+    orbit_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    header.add_child(orbit_icon)
     var language := Label.new()
     language.text = "RU   EN   中文"
     language.add_theme_color_override("font_color", MUTED)
@@ -85,8 +93,16 @@ func _build_ui() -> void:
 
     var mascot_row := CenterContainer.new()
     hero_column.add_child(mascot_row)
-    var fox := FoxMascot.new()
+    var fox := TextureRect.new()
+    fox.texture = FinnTexture
+    fox.custom_minimum_size = Vector2(188, 200)
+    fox.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+    fox.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    fox.pivot_offset = Vector2(94, 100)
     mascot_row.add_child(fox)
+    var mascot_tween := create_tween().set_loops()
+    mascot_tween.tween_property(fox, "scale", Vector2(1.035, 1.035), 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    mascot_tween.tween_property(fox, "scale", Vector2.ONE, 1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
     var welcome := Label.new()
     welcome.text = "Meet Finn, your curious fox guide."
@@ -121,6 +137,34 @@ func _build_ui() -> void:
     review_title.add_theme_color_override("font_color", MUTED)
     review_title.add_theme_font_size_override("font_size", 12)
     column.add_child(review_title)
+
+    var review_panel := PanelContainer.new()
+    review_panel.add_theme_stylebox_override("panel", _panel_style(Color("#FFF7E9"), 18))
+    column.add_child(review_panel)
+    var review_row := HBoxContainer.new()
+    review_row.add_theme_constant_override("separation", 12)
+    review_panel.add_child(review_row)
+    var nova := TextureRect.new()
+    nova.texture = NovaTexture
+    nova.custom_minimum_size = Vector2(74, 90)
+    nova.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+    nova.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    review_row.add_child(nova)
+    var review_copy := VBoxContainer.new()
+    review_copy.add_theme_constant_override("separation", 4)
+    review_row.add_child(review_copy)
+    var review_heading := Label.new()
+    review_heading.text = "NOVA'S MEMORY LAB"
+    review_heading.add_theme_color_override("font_color", NAVY)
+    review_heading.add_theme_font_size_override("font_size", 12)
+    review_copy.add_child(review_heading)
+    var review_description := Label.new()
+    review_description.text = "Bring back difficult questions and master them with spaced review."
+    review_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    review_description.custom_minimum_size = Vector2(250, 42)
+    review_description.add_theme_color_override("font_color", MUTED)
+    review_description.add_theme_font_size_override("font_size", 11)
+    review_copy.add_child(review_description)
 
     math_review_button = _action_button("∑   Review mathematics (0)", Color("#FFF0D8"))
     math_review_button.pressed.connect(func(): _start_lesson("Mathematics", true))
