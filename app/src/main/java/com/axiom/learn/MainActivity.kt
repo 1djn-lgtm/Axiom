@@ -53,7 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -360,6 +362,14 @@ class MainActivity : ComponentActivity() {
             }
 
             MaterialTheme(colorScheme = palette) {
+                SideEffect {
+                    window.statusBarColor = AxiomCanvas.toArgb()
+                    window.navigationBarColor = currentPalette.surface.toArgb()
+                    WindowInsetsControllerCompat(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !appSettings.darkTheme
+                        isAppearanceLightNavigationBars = !appSettings.darkTheme
+                    }
+                }
                 Surface(Modifier.fillMaxSize(), color = AxiomCanvas) {
                     if (lessonActive) {
                         val lessonQuestions = activeQuestions
@@ -821,7 +831,7 @@ private fun AxiomTopBar(language: Lang, onLanguage: (Lang) -> Unit) {
         AxiomLogo(42)
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("AXIOM", color = AxiomNavy, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Text("AXIOM", color = AxiomInk, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
             Text("MATH  •  PHYSICS", color = AxiomMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         }
         Row(
@@ -926,7 +936,7 @@ private fun DailyGoalCard(lang: Lang, completed: Int) {
                     color = AxiomBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
                 )
                 Spacer(Modifier.weight(1f))
-                Text("$completed / $target", color = AxiomNavy, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                Text("$completed / $target", color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
             }
             Text(
                 tr(lang, "Заверши 3 урока сегодня", "Complete 3 lessons today", "今天完成 3 节课程"),
@@ -1221,10 +1231,10 @@ private fun RoadmapNote(lang: Lang) {
             Icon(Icons.Filled.AutoAwesome, null, tint = AxiomBlue)
             Spacer(Modifier.width(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tr(lang, "Большая программа Axiom", "The Axiom curriculum", "Axiom 完整课程体系"), color = AxiomNavy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(tr(lang, "Большая программа Axiom", "The Axiom curriculum", "Axiom 完整课程体系"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(
                     tr(lang, "Для каждого уровня доступны 50 параметризованных заданий по математике и 50 по физике. Задания имеют теги темы, навыка, сложности и экзаменационной траектории; привязка к национальным стандартам требует выбора страны.", "Each level has 50 parameterized mathematics tasks and 50 physics tasks. Items include topic, skill, difficulty and exam-track tags; exact national-standard mapping requires a country selection.", "每个阶段均有 50 道数学题和 50 道物理题，并带有主题、技能、难度和考试方向标签；精确对齐国家课程标准需要先选择国家。"),
-                    color = AxiomNavy, fontSize = 11.sp, lineHeight = 16.sp
+                    color = AxiomInk, fontSize = 11.sp, lineHeight = 16.sp
                 )
             }
         }
@@ -1337,7 +1347,7 @@ private fun AwardsScreen(lang: Lang, xp: Int, done: Int) {
                     Text("🏆", fontSize = 34.sp)
                     Spacer(Modifier.width(14.dp))
                     Column {
-                        Text("$xp XP", color = AxiomNavy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("$xp XP", color = AxiomInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                         Text(tr(lang, "Накопленный опыт", "Total experience", "累计经验"), color = AxiomMuted, fontSize = 11.sp)
                     }
                 }
@@ -1515,7 +1525,7 @@ private fun ProfileScreen(
 @Composable
 private fun ProfileMetric(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(value, color = AxiomNavy, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        Text(value, color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
         Text(label, color = AxiomMuted, fontWeight = FontWeight.Bold, fontSize = 9.sp)
     }
 }
