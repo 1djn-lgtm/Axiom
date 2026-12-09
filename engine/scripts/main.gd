@@ -7,11 +7,24 @@ const CANVAS := Color("#F4F7FB")
 const MUTED := Color("#77859A")
 
 var status_label: Label
+var xp_value_label: Label
+var lessons_value_label: Label
 var xp := 0
 var completed := 0
+var active_subject := "Mathematics"
+var active_questions: Array[Dictionary] = []
+var question_index := 0
+var correct_answers := 0
+var quest_popup: PopupPanel
+var question_label: Label
+var choices_box: VBoxContainer
+var feedback_label: Label
+var next_button: Button
 
 func _ready() -> void:
+    _load_progress()
     _build_ui()
+    _refresh_stats()
 
 func _build_ui() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -80,9 +93,9 @@ func _build_ui() -> void:
     var stats := HBoxContainer.new()
     stats.add_theme_constant_override("separation", 12)
     column.add_child(stats)
-    stats.add_child(_stat_card("⚡ XP", "0"))
-    stats.add_child(_stat_card("🔥 STREAK", "0 days"))
-    stats.add_child(_stat_card("📚 LESSONS", "0"))
+    stats.add_child(_stat_card("⚡ XP", str(xp)))
+    stats.add_child(_stat_card("🔥 STREAK", "Guest"))
+    stats.add_child(_stat_card("📚 LESSONS", str(completed)))
 
     var path_title := Label.new()
     path_title.text = "Choose your next discovery"
@@ -105,11 +118,6 @@ func _build_ui() -> void:
     status_label.add_theme_font_size_override("font_size", 13)
     column.add_child(status_label)
 
-func _start_lesson(subject: String) -> void:
-    completed += 1
-    xp += 10
-    status_label.text = "%s quest started · +10 XP · Guest progress" % subject
-
 func _stat_card(label: String, value: String) -> Control:
     var panel := PanelContainer.new()
     panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -127,18 +135,161 @@ func _stat_card(label: String, value: String) -> Control:
     bottom.add_theme_color_override("font_color", NAVY)
     bottom.add_theme_font_size_override("font_size", 19)
     box.add_child(bottom)
+    if label == "⚡ XP":
+        xp_value_label = bottom
+    elif label == "📚 LESSONS":
+        lessons_value_label = bottom
     return panel
+
+func _start_lesson(subject: String) -> void:
+    active_subject = subject
+    active_questions = _math_questions() if subject == "Mathematics" else _physics_questions()
+    question_index = 0
+    correct_answers = 0
+    _build_quest_popup()
+    _show_question()
+    quest_popup.popup_centered(Vector2i(570, 650))
+    quest_popup.scale = Vector2(0.94, 0.94)
+    var tween := create_tween()
+    tween.tween_property(quest_popup, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _build_quest_popup() -> void:
+    if is_instance_valid(quest_popup):
+        quest_popup.queue_free()
+    quest_popup = PopupPanel.new()
+    quest_popup.min_size = Vector2i(520, 600)
+    quest_popup.transient = true
+    quest_popup.close_requested.connect(func(): quest_popup.hide())
+    add_child(quest_popup)
+
+    var margin := MarginContainer.new()
+    margin.add_theme_constant_override("margin_left", 24)
+    margin.add_theme_constant_override("margin_right", 24)
+    margin.add_theme_constant_override("margin_top", 22)
+    margin.add_theme_constant_override("margin_bottom", 22)
+    quest_popup.add_child(margin)
+
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 14)
+    margin.add_child(column)
+
+    var title := Label.new()
+    title.text = active_subject.to_upper() + "  ·  STARTER QUEST"
+    title.add_theme_color_override("font_color", GREEN if active_subject == "Mathematics" else Color("#28A9E8"))
+    title.add_theme_font_size_override("font_size", 13)
+    column.add_child(title)
+
+    question_label = Label.new()
+    question_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    question_label.custom_minimum_size = Vector2(450, 90)
+    question_label.add_theme_color_override("font_color", NAVY)
+    question_label.add_theme_font_size_override("font_size", 25)
+    column.add_child(question_label)
+
+    choices_box = VBoxContainer.new()
+    choices_box.add_theme_constant_override("separation", 9)
+    column.add_child(choices_box)
+
+    feedback_label = Label.new()
+    feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    feedback_label.custom_minimum_size = Vector2(450, 70)
+    feedback_label.add_theme_color_override("font_color", MUTED)
+    feedback_label.add_theme_font_size_override("font_size", 15)
+    column.add_child(feedback_label)
+
+    next_button = _action_button("Continue", GREEN)
+    next_button.visible = false
+    next_button.pressed.connect(_next_question)
+    column.add_child(next_button)
+
+func _show_question() -> void:
+    var question: Dictionary = active_questions[question_index]
+    question_label.text = question["prompt"]
+    feedback_label.text = ""
+    next_button.visible = false
+    for child in choices_box.get_children():
+        child.queue_free()
+    for i in range(question["choices"].size()):
+        var answer_button := _action_button(str(question["choices"][i]), Color.WHITE)
+        answer_button.add_theme_color_override("font_color", NAVY)
+        answer_button.pressed.connect(_choose_answer.bind(i))
+        choices_box.add_child(answer_button)
+
+func _choose_answer(choice_index: int) -> void:
+    var question: Dictionary = active_questions[question_index]
+    var correct := choice_index == int(question["correct"])
+    if correct:
+        correct_answers += 1
+        xp += 10
+        feedback_label.text = "✓ Correct! +10 XP\n" + str(question["explanation"])
+        feedback_label.add_theme_color_override("font_color", Color("#3D9F00"))
+    else:
+        feedback_label.text = "Let's learn from it.\n" + str(question["explanation"])
+        feedback_label.add_theme_color_override("font_color", Color("#9A641A"))
+    for child in choices_box.get_children():
+        child.disabled = true
+    next_button.text = "Finish quest" if question_index == active_questions.size() - 1 else "Continue"
+    next_button.visible = true
+    _refresh_stats()
+
+func _next_question() -> void:
+    question_index += 1
+    if question_index >= active_questions.size():
+        completed += 1
+        _save_progress()
+        _refresh_stats()
+        status_label.text = "Quest complete · %d / %d correct · +%d XP" % [correct_answers, active_questions.size(), correct_answers * 10]
+        quest_popup.hide()
+        return
+    _show_question()
+
+func _refresh_stats() -> void:
+    if is_instance_valid(xp_value_label):
+        xp_value_label.text = str(xp)
+    if is_instance_valid(lessons_value_label):
+        lessons_value_label.text = str(completed)
+
+func _load_progress() -> void:
+    var config := ConfigFile.new()
+    if config.load("user://axiom_progress.cfg") == OK:
+        xp = int(config.get_value("progress", "xp", 0))
+        completed = int(config.get_value("progress", "completed", 0))
+
+func _save_progress() -> void:
+    var config := ConfigFile.new()
+    config.set_value("progress", "xp", xp)
+    config.set_value("progress", "completed", completed)
+    config.save("user://axiom_progress.cfg")
+
+func _math_questions() -> Array[Dictionary]:
+    return [
+        {"prompt": "What is 7 + 5?", "choices": ["10", "12", "13", "14"], "correct": 1, "explanation": "7 + 5 = 12. Make 10 first, then add 2."},
+        {"prompt": "Solve: x + 6 = 13.", "choices": ["5", "7", "8", "9"], "correct": 1, "explanation": "Subtract 6 from both sides: x = 7."},
+        {"prompt": "A rectangle is 4 cm by 3 cm. What is its area?", "choices": ["7 cm²", "12 cm²", "14 cm²", "16 cm²"], "correct": 1, "explanation": "Area = length × width = 4 × 3 = 12 cm²."},
+        {"prompt": "What is 25% of 80?", "choices": ["10", "15", "20", "25"], "correct": 2, "explanation": "25% is one quarter. 80 ÷ 4 = 20."},
+        {"prompt": "Continue the pattern: 2, 4, 6, ...", "choices": ["7", "8", "9", "10"], "correct": 1, "explanation": "The sequence increases by 2, so the next number is 8."}
+    ]
+
+func _physics_questions() -> Array[Dictionary]:
+    return [
+        {"prompt": "A body travels 3 m, then another 4 m. What distance did it travel?", "choices": ["5 m", "6 m", "7 m", "8 m"], "correct": 2, "explanation": "Total distance is the sum of both segments: 3 + 4 = 7 m."},
+        {"prompt": "A car travels 20 m in 4 s. What is its speed?", "choices": ["4 m/s", "5 m/s", "6 m/s", "8 m/s"], "correct": 1, "explanation": "Speed = distance ÷ time = 20 ÷ 4 = 5 m/s."},
+        {"prompt": "A 2 kg object accelerates at 3 m/s². What force acts on it?", "choices": ["5 N", "6 N", "8 N", "9 N"], "correct": 1, "explanation": "Newton's second law: F = ma = 2 × 3 = 6 N."},
+        {"prompt": "A 12 V source is connected to a 3 Ω resistor. What current flows?", "choices": ["2 A", "3 A", "4 A", "6 A"], "correct": 2, "explanation": "Ohm's law: I = U/R = 12/3 = 4 A."},
+        {"prompt": "The angle of incidence is 35°. What is the angle of reflection?", "choices": ["25°", "35°", "55°", "70°"], "correct": 1, "explanation": "The law of reflection says the angle of reflection equals the angle of incidence."}
+    ]
 
 func _action_button(caption: String, color: Color) -> Button:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(0, 62)
-    button.add_theme_font_size_override("font_size", 17)
+    button.custom_minimum_size = Vector2(0, 54)
+    button.add_theme_font_size_override("font_size", 16)
     button.add_theme_color_override("font_color", NAVY)
-    var style := _panel_style(color, 18)
+    var style := _panel_style(color, 16)
     button.add_theme_stylebox_override("normal", style)
     button.add_theme_stylebox_override("hover", style)
     button.add_theme_stylebox_override("pressed", style)
+    button.add_theme_stylebox_override("disabled", style)
     return button
 
 func _panel_style(color: Color, radius: int) -> StyleBoxFlat:
