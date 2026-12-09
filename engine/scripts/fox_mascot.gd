@@ -19,9 +19,12 @@ func _draw() -> void:
     var center := Vector2(105, 112 + bob)
     # Soft character shadow.
     draw_ellipse(Vector2(105, 204), Vector2(65, 10), Color(0.08, 0.16, 0.27, 0.12))
-    # Tail peeking from the right.
-    draw_circle(center + Vector2(68, 34), 25, Color("#E87535"))
-    draw_circle(center + Vector2(82, 28), 12, Color("#FFF3DE"))
+    # Wagging curled tail with a bright cream tip.
+    var tail_sway := sin(elapsed * 3.2) * 7.0
+    var tail_base := center + Vector2(61, 37)
+    draw_line(tail_base, tail_base + Vector2(19, -4 + tail_sway), Color("#B9572D"), 17.0, true)
+    draw_circle(tail_base + Vector2(27, -8 + tail_sway), 22, Color("#E87535"))
+    draw_circle(tail_base + Vector2(38, -14 + tail_sway), 11, Color("#FFF3DE"))
     # Ears.
     draw_colored_polygon(PackedVector2Array([
         center + Vector2(-62, -44), center + Vector2(-58, -105),
@@ -39,6 +42,17 @@ func _draw() -> void:
         center + Vector2(24, -65), center + Vector2(55, -88),
         center + Vector2(49, -53)
     ]), Color("#F7B1A0"))
+    # Tiny paws and a signature teal explorer scarf.
+    draw_ellipse(center + Vector2(-38, 67), Vector2(19, 11), Color("#FFF3DE"))
+    draw_ellipse(center + Vector2(38, 67), Vector2(19, 11), Color("#FFF3DE"))
+    draw_colored_polygon(PackedVector2Array([
+        center + Vector2(-49, 49), center + Vector2(49, 49),
+        center + Vector2(39, 65), center + Vector2(-39, 65)
+    ]), Color("#2C9D96"))
+    draw_colored_polygon(PackedVector2Array([
+        center + Vector2(25, 59), center + Vector2(48, 62),
+        center + Vector2(44, 88), center + Vector2(31, 77)
+    ]), Color("#2C9D96"))
     # Head and face mask.
     draw_circle(center, 76, Color("#E87535"))
     draw_circle(center + Vector2(0, 27), 57, Color("#FFF3DE"))
@@ -56,6 +70,17 @@ func _draw() -> void:
     draw_circle(center + Vector2(-49, 25), 8, Color(1.0, 0.48, 0.48, 0.45))
     draw_circle(center + Vector2(49, 25), 8, Color(1.0, 0.48, 0.48, 0.45))
     draw_circle(center + Vector2(80, -66), 5, Color("#FFD166"))
+    # Brows, whiskers and an animated orbiting sparkle.
+    draw_line(center + Vector2(-33, -20), center + Vector2(-17, -23), Color("#A84C3D"), 3.0, true)
+    draw_line(center + Vector2(17, -23), center + Vector2(33, -20), Color("#A84C3D"), 3.0, true)
+    draw_line(center + Vector2(-48, 28), center + Vector2(-66, 24), Color("#B96A43"), 2.0, true)
+    draw_line(center + Vector2(-48, 36), center + Vector2(-65, 39), Color("#B96A43"), 2.0, true)
+    draw_line(center + Vector2(48, 28), center + Vector2(66, 24), Color("#B96A43"), 2.0, true)
+    draw_line(center + Vector2(48, 36), center + Vector2(65, 39), Color("#B96A43"), 2.0, true)
+    var sparkle := center + Vector2(79, -69) + Vector2(cos(elapsed * 1.7), sin(elapsed * 1.7)) * 5.0
+    draw_line(sparkle + Vector2(-7, 0), sparkle + Vector2(7, 0), Color("#FFD166"), 2.0, true)
+    draw_line(sparkle + Vector2(0, -7), sparkle + Vector2(0, 7), Color("#FFD166"), 2.0, true)
+    draw_circle(sparkle, 3, Color("#FFF3DE"))
 
 func draw_ellipse(at: Vector2, radius: Vector2, color: Color) -> void:
     var points := PackedVector2Array()
