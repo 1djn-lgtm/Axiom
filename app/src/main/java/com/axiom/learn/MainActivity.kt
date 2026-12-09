@@ -1178,54 +1178,110 @@ private fun AwardsScreen(lang: Lang, xp: Int, done: Int) {
 }
 
 @Composable
-private fun ProfileScreen(lang: Lang, xp: Int, done: Int, guestId: String, onAccountInfo: () -> Unit, onLanguage: (Lang) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+private fun ProfileScreen(
+    lang: Lang,
+    xp: Int,
+    done: Int,
+    guestId: String,
+    accountLabel: String,
+    onAccountInfo: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onLanguage: (Lang) -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
+    ) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(23.dp)) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AxiomLogo(70)
-                    Text(tr(lang, "Ученик Axiom", "Axiom learner", "Axiom 学习者"), color = AxiomInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(tr(lang, "Локальный профиль • без регистрации", "Local profile • no account required", "本地账户 • 无需注册"), color = AxiomMuted, fontSize = 11.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ProfileMetric(tr(lang, "ОПЫТ", "XP", "经验"), xp.toString())
-                        ProfileMetric(tr(lang, "УРОКИ", "LESSONS", "课程"), done.toString())
-                        ProfileMetric(tr(lang, "УРОВЕНЬ", "LEVEL", "等级"), (1 + xp / 100).toString())
+            Card(
+                colors = CardDefaults.cardColors(containerColor = AxiomNavy),
+                shape = RoundedCornerShape(26.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(
+                            tr(lang, "ТВОЯ ВСЕЛЕННАЯ", "YOUR UNIVERSE", "你的学习宇宙"),
+                            color = Color(0xFF9FE8D6), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
+                        )
+                        Text(
+                            tr(lang, "Привет, исследователь!", "Hello, explorer!", "你好，探索者！"),
+                            color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            tr(lang, "Ты уже заработал $xp XP и прошёл $done уроков.", "You have earned $xp XP and completed $done lessons.", "你已获得 $xp 经验并完成 $done 节课程。"),
+                            color = Color(0xFFD7E7F3), fontSize = 11.sp, lineHeight = 16.sp
+                        )
                     }
+                    AxiomMascot(Modifier.size(112.dp), owl = false, mood = AxiomMascotMood.CELEBRATE)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 15.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ProfileMetric(tr(lang, "ОПЫТ", "XP", "经验"), xp.toString())
+                    ProfileMetric(tr(lang, "УРОКИ", "LESSONS", "课程"), done.toString())
+                    ProfileMetric(tr(lang, "УРОВЕНЬ", "LEVEL", "等级"), (1 + xp / 100).toString())
                 }
             }
         }
         item {
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(
+                shape = RoundedCornerShape(21.dp),
+                colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
+                border = BorderStroke(1.dp, AxiomLine)
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AxiomMascot(Modifier.size(64.dp), owl = false)
-                        Column(Modifier.weight(1f)) {
-                            Text(tr(lang, "Гостевой профиль", "Guest profile", "访客档案"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                            Text(tr(lang, "Прогресс сохраняется на этом устройстве", "Progress is saved on this device", "学习进度保存在本设备"), color = AxiomMuted, fontSize = 10.sp)
+                        AxiomMascot(Modifier.size(62.dp), owl = true)
+                        Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(accountLabel, color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text(
+                                if (accountLabel.contains("@"))
+                                    tr(lang, "Аккаунт подключён", "Account connected", "账户已连接")
+                                else
+                                    tr(lang, "Гостевой режим • данные на устройстве", "Guest mode • data on this device", "访客模式 • 数据保存在本设备"),
+                                color = AxiomMuted, fontSize = 10.sp
+                            )
                         }
                         Icon(Icons.Filled.Shield, null, tint = AxiomGreen)
                     }
-                    Text(tr(lang, "ID гостя: ${guestId.takeLast(8)}", "Guest ID: ${guestId.takeLast(8)}", "访客 ID：${guestId.takeLast(8)}"), color = AxiomMuted, fontSize = 11.sp)
-                    OutlinedButton(onClick = onAccountInfo, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.PersonAdd, null)
+                    Text(
+                        tr(lang, "ID профиля: ${guestId.takeLast(8)}", "Profile ID: ${guestId.takeLast(8)}", "档案 ID：${guestId.takeLast(8)}"),
+                        color = AxiomMuted, fontSize = 10.sp
+                    )
+                    OutlinedButton(onClick = onAccountInfo, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Filled.Person, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(tr(lang, "Войти или создать аккаунт", "Sign in or create account", "登录或创建账户"))
+                        Text(tr(lang, "Управление аккаунтом", "Manage account", "管理账户"))
                     }
                 }
             }
         }
-        item { SectionTitle(tr(lang, "Настройки", "Settings", "设置"), tr(lang, "Персонализируй обучение", "Make learning yours", "个性化学习体验")) }
         item {
-            Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr(lang, "Язык приложения", "App language", "应用语言"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Card(
+                shape = RoundedCornerShape(21.dp),
+                colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
+                border = BorderStroke(1.dp, AxiomLine)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(tr(lang, "Язык приложения", "App language", "应用语言"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text(tr(lang, "Выбери язык интерфейса и заданий", "Choose the interface and lesson language", "选择界面和课程语言"), color = AxiomMuted, fontSize = 10.sp)
+                        }
+                        AxiomMascot(Modifier.size(54.dp), orbit = true)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(Lang.RU to "Русский", Lang.EN to "English", Lang.ZH to "中文").forEach { (item, label) ->
                             val active = item == lang
                             Surface(
                                 modifier = Modifier.weight(1f).clickable { onLanguage(item) },
                                 shape = RoundedCornerShape(13.dp),
-                                color = if (active) AxiomGreen.copy(alpha = .12f) else AxiomCanvas,
+                                color = if (active) AxiomGreen.copy(alpha = .14f) else AxiomCanvas,
                                 border = if (active) BorderStroke(1.dp, AxiomGreen) else null
                             ) {
                                 Text(label, Modifier.padding(vertical = 11.dp), color = if (active) AxiomGreenDark else AxiomInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -1236,11 +1292,35 @@ private fun ProfileScreen(lang: Lang, xp: Int, done: Int, guestId: String, onAcc
             }
         }
         item {
-            Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(tr(lang, "О приложении", "About Axiom", "关于 Axiom"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Axiom  •  0.2.0", color = AxiomMuted, fontSize = 11.sp)
-                    Text(tr(lang, "Математика и физика в игровом формате. Прогресс хранится на устройстве.", "Mathematics and physics in a playful format. Your progress is saved on this device.", "以游戏化方式学习数学与物理。学习进度保存在本设备上。"), color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Card(
+                shape = RoundedCornerShape(21.dp),
+                colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
+                border = BorderStroke(1.dp, AxiomLine),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSettings)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(13.dp), color = AxiomBlue.copy(alpha = .12f), modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Filled.Settings, null, tint = AxiomBlue, modifier = Modifier.padding(10.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(tr(lang, "Все настройки", "All settings", "全部设置"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Text(tr(lang, "Тема, звук, вибрация, анимации и напоминания", "Theme, sound, haptics, motion and reminders", "主题、声音、触觉反馈、动画与提醒"), color = AxiomMuted, fontSize = 10.sp)
+                    }
+                    Icon(Icons.Filled.ChevronRight, null, tint = AxiomMuted)
+                }
+            }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(19.dp),
+                colors = CardDefaults.cardColors(containerColor = currentPalette.surface)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AxiomMascot(Modifier.size(55.dp), owl = true, mood = AxiomMascotMood.CELEBRATE)
+                    Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(tr(lang, "Axiom • версия 0.5.0", "Axiom • version 0.5.0", "Axiom • 版本 0.5.0"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(tr(lang, "Математика и физика с Финном, Новой и Орбитом.", "Mathematics and physics with Finn, Nova and Orbit.", "与 Finn、Nova 和 Orbit 一起探索数学与物理。"), color = AxiomMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                    }
                 }
             }
         }
