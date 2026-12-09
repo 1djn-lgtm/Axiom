@@ -34,7 +34,9 @@ static func record_answer(state: Dictionary, subject: String, question: Dictiona
     elif history.length() >= 4 and miss_count >= 2:
         next_difficulty = maxi(1, current_difficulty - 1)
 
-    var misses := maxi(0, int(old.get("misses", 0)) - 1) if correct else int(old.get("misses", 0)) + 1
+    var old_misses := int(old.get("misses", 0))
+    # A normal retry does not erase an error; the dedicated spaced-review card does.
+    var misses := old_misses + 1 if not correct else (0 if bool(question.get("is_review", false)) else old_misses)
     var repetitions := int(old.get("repetitions", 0)) + 1 if correct else 0
     var interval_minutes := 24 * 60
     if correct:
