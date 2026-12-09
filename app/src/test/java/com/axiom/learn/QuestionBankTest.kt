@@ -38,6 +38,22 @@ class QuestionBankTest {
     }
 
     @Test
+    fun difficultyVariantsSpanAdaptiveLevelsForEachSchoolBand() {
+        val expectedBands = mapOf(
+            2 to setOf(1, 2),
+            5 to setOf(2, 3),
+            8 to setOf(3, 4),
+            11 to setOf(4, 5)
+        )
+        for ((grade, expected) in expectedBands) {
+            for (subject in Subject.values()) {
+                val observed = QuestionBank.build(Lang.RU, subject, grade).map { it.difficulty }.toSet()
+                assertEquals(expected, observed)
+            }
+        }
+    }
+
+    @Test
     fun generatedQuestionsHaveValidChoicesAndMetadataInAllLanguages() {
         for (lang in Lang.values()) {
             for (subject in Subject.values()) {
