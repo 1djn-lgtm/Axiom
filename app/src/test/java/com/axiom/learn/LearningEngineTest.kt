@@ -65,6 +65,12 @@ class LearningEngineTest {
         assertEquals(0, memory.misses)
         assertEquals(24 * 60, memory.intervalMinutes)
         assertTrue(memory.dueAtEpochMs > 2_000L)
+
+        // A successful review clears the mistake badge but stays scheduled for later recall.
+        val dueAgain = recalled + (LearningEngine.skillKey(Subject.MATH, question) to memory.copy(dueAtEpochMs = 0L))
+        val nextRecall = LearningEngine.buildSession(Lang.RU, Subject.MATH, question.grade, dueAgain, count = 10, nowEpochMs = 3_000L)
+        assertTrue(nextRecall.first().isReview)
+        assertEquals(question.prompt, nextRecall.first().prompt)
     }
 
     @Test
