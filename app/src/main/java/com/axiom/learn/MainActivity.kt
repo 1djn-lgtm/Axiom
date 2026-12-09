@@ -1,13 +1,28 @@
 package com.axiom.learn
 
+import android.Manifest
+import android.app.TimePickerDialog
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
+import android.view.HapticFeedbackConstants
+import com.google.firebase.auth.FirebaseAuthException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -28,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,11 +53,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -62,6 +80,13 @@ private val LAST_STUDY_DAY_KEY = stringPreferencesKey("last_study_day")
 private val LANG_KEY = stringPreferencesKey("language")
 private val GUEST_ID_KEY = stringPreferencesKey("guest_id")
 private val SKILL_STATE_KEY = stringPreferencesKey("skill_state_v1")
+private val SOUND_KEY = booleanPreferencesKey("sound_enabled")
+private val HAPTICS_KEY = booleanPreferencesKey("haptics_enabled")
+private val ANIMATIONS_KEY = booleanPreferencesKey("animations_enabled")
+private val DARK_THEME_KEY = booleanPreferencesKey("dark_theme")
+private val DAILY_REMINDER_KEY = booleanPreferencesKey("daily_reminder")
+private val REMINDER_HOUR_KEY = intPreferencesKey("reminder_hour")
+private val REMINDER_MINUTE_KEY = intPreferencesKey("reminder_minute")
 
 private fun dayStamp(offset: Int = 0): String {
     val calendar = Calendar.getInstance()
@@ -73,15 +98,47 @@ internal enum class Lang { RU, EN, ZH }
 private enum class Tab { PATH, PRACTICE, AWARDS, PROFILE }
 internal enum class Subject { MATH, PHYSICS }
 
-private val AxiomGreen = Color(0xFF58CC02)
-private val AxiomGreenDark = Color(0xFF3D9F00)
-private val AxiomBlue = Color(0xFF28A9E8)
-private val AxiomNavy = Color(0xFF172B4D)
-private val AxiomInk = Color(0xFF243247)
-private val AxiomMuted = Color(0xFF77859A)
-private val AxiomCanvas = Color(0xFFF4F7FB)
-private val AxiomLine = Color(0xFFE6ECF3)
-private val AxiomOrange = Color(0xFFFFA52E)
+internal data class AxiomPaletteColors(
+    val green: Color,
+    val greenDark: Color,
+    val blue: Color,
+    val navy: Color,
+    val ink: Color,
+    val muted: Color,
+    val canvas: Color,
+    val line: Color,
+    val orange: Color,
+    val surface: Color
+)
+
+internal object AxiomPaletteState {
+    private val light = AxiomPaletteColors(
+        green = Color(0xFF58CC02), greenDark = Color(0xFF3D9F00), blue = Color(0xFF28A9E8),
+        navy = Color(0xFF172B4D), ink = Color(0xFF243247), muted = Color(0xFF77859A),
+        canvas = Color(0xFFF4F7FB), line = Color(0xFFE6ECF3), orange = Color(0xFFFFA52E),
+        surface = Color.White
+    )
+    private val dark = AxiomPaletteColors(
+        green = Color(0xFF82D94A), greenDark = Color(0xFF9AE66E), blue = Color(0xFF67C6F3),
+        navy = Color(0xFF17243A), ink = Color(0xFFE9F0FA), muted = Color(0xFFA4B1C4),
+        canvas = Color(0xFF101A2A), line = Color(0xFF29384D), orange = Color(0xFFFFC46A),
+        surface = Color(0xFF1A2A40)
+    )
+    var current by androidx.compose.runtime.mutableStateOf(light)
+        private set
+    fun setDark(enabled: Boolean) { current = if (enabled) dark else light }
+}
+
+internal val currentPalette: AxiomPaletteColors get() = AxiomPaletteState.current
+private val AxiomGreen: Color get() = currentPalette.green
+private val AxiomGreenDark: Color get() = currentPalette.greenDark
+private val AxiomBlue: Color get() = currentPalette.blue
+private val AxiomNavy: Color get() = currentPalette.navy
+private val AxiomInk: Color get() = currentPalette.ink
+private val AxiomMuted: Color get() = currentPalette.muted
+private val AxiomCanvas: Color get() = currentPalette.canvas
+private val AxiomLine: Color get() = currentPalette.line
+private val AxiomOrange: Color get() = currentPalette.orange
 
 internal fun tr(lang: Lang, ru: String, en: String, zh: String): String =
     when (lang) { Lang.RU -> ru; Lang.EN -> en; Lang.ZH -> zh }
