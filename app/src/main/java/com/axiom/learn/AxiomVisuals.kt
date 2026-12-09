@@ -1,5 +1,10 @@
 package com.axiom.learn
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -14,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -101,24 +105,33 @@ internal fun AxiomMascot(
                 }
             }
         }
-        Image(
-            painter = painterResource(resource),
-            contentDescription = when {
-                orbit -> "Orbit, Axiom robot companion"
-                owl -> "Nova, Axiom owl companion"
-                else -> "Finn, Axiom fox companion"
+        AnimatedContent(
+            targetState = resource,
+            transitionSpec = {
+                (fadeIn(tween(260)) + scaleIn(initialScale = 0.92f, animationSpec = tween(260))) togetherWith
+                    (fadeOut(tween(180)) + scaleIn(targetScale = 1.02f, animationSpec = tween(180)))
             },
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationY = if (animationsEnabled) bob.dp.toPx() else 0f
-                    rotationZ = if (animationsEnabled) tilt else 0f
-                    val breathing = if (animationsEnabled) 1f + (pulse - 0.82f) * 0.035f else 1f
-                    scaleX = breathing
-                    scaleY = breathing
+            label = "companion-mood-transition"
+        ) { imageResource ->
+            Image(
+                painter = painterResource(imageResource),
+                contentDescription = when {
+                    orbit -> "Orbit, Axiom robot companion"
+                    owl -> "Nova, Axiom owl companion"
+                    else -> "Finn, Axiom fox companion"
                 },
-            contentScale = ContentScale.Fit
-        )
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = if (animationsEnabled) bob.dp.toPx() else 0f
+                        rotationZ = if (animationsEnabled) tilt else 0f
+                        val breathing = if (animationsEnabled) 1f + (pulse - 0.82f) * 0.035f else 1f
+                        scaleX = breathing
+                        scaleY = breathing
+                    },
+                contentScale = ContentScale.Fit
+            )
+        }
     }
 }
 
