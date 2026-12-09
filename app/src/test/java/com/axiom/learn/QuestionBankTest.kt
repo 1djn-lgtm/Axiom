@@ -22,6 +22,22 @@ class QuestionBankTest {
     }
 
     @Test
+    fun russianSchoolStagesAndExamTracksAreMappedSeparately() {
+        val gradeFour = QuestionBank.build(Lang.RU, Subject.MATH, 4).first()
+        val gradeSeven = QuestionBank.build(Lang.RU, Subject.PHYSICS, 7).first()
+        val gradeNineMath = QuestionBank.build(Lang.RU, Subject.MATH, 9).first()
+        val gradeElevenMath = QuestionBank.build(Lang.RU, Subject.MATH, 11).first()
+        val gradeElevenPhysics = QuestionBank.build(Lang.RU, Subject.PHYSICS, 11).first()
+
+        assertTrue(gradeFour.standard.startsWith("RU-FGOS-NOO"))
+        assertTrue(gradeSeven.standard.startsWith("RU-FGOS-OOO"))
+        assertTrue("ОГЭ-2027" in gradeNineMath.examTracks)
+        assertTrue("ЕГЭ-2027: базовая математика" in gradeElevenMath.examTracks)
+        assertTrue("ЕГЭ-2027: профильная математика" in gradeElevenMath.examTracks)
+        assertTrue("ЕГЭ-2027: физика" in gradeElevenPhysics.examTracks)
+    }
+
+    @Test
     fun generatedQuestionsHaveValidChoicesAndMetadataInAllLanguages() {
         for (lang in Lang.values()) {
             for (subject in Subject.values()) {
