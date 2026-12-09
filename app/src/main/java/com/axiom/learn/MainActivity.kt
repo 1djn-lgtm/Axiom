@@ -310,23 +310,22 @@ class MainActivity : ComponentActivity() {
                     )
                     AxiomPaletteState.setDark(appSettings.darkTheme)
                     AxiomAnimationsEnabled = appSettings.animationsEnabled
-                    if (appSettings.dailyReminderEnabled) {
-                        val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                        if (notificationsAllowed) {
-                            AxiomReminderScheduler.schedule(
-                                applicationContext, appSettings.reminderHour, appSettings.reminderMinute, language.name
-                            )
-                        } else {
-                            appSettings = appSettings.copy(dailyReminderEnabled = false)
-                        }
-                    }
                     guestId = prefs[GUEST_ID_KEY] ?: ""
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
                         "EN" -> Lang.EN
                         "ZH" -> Lang.ZH
                         else -> Lang.RU
+                    }
+                    val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    if (appSettings.dailyReminderEnabled && notificationsAllowed) {
+                        AxiomReminderScheduler.schedule(
+                            applicationContext, appSettings.reminderHour, appSettings.reminderMinute, language.name
+                        )
+                    } else if (appSettings.dailyReminderEnabled) {
+                        appSettings = appSettings.copy(dailyReminderEnabled = false)
+                        scope.launch { applicationContext.axiomStore.edit { it[DAILY_REMINDER_KEY] = false } }
                     }
                     val today = dayStamp()
                     val lastDay = prefs[LAST_STUDY_DAY_KEY]
@@ -462,6 +461,9 @@ class MainActivity : ComponentActivity() {
                                     language = newLanguage
                                     scope.launch {
                                         applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
+                                    }
+                                    if (appSettings.dailyReminderEnabled) {
+                                        AxiomReminderScheduler.schedule(applicationContext, appSettings.reminderHour, appSettings.reminderMinute, newLanguage.name)
                                     }
                                 })
                                 when (tab) {
