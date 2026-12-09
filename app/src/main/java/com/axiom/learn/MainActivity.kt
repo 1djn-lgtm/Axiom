@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,22 +79,19 @@ private fun questions(lang: Lang, subject: Subject): List<Question> {
         )
     ) else listOf(
         Question(
-            tr(lang, "В каких единицах измеряют длину?", "Which unit measures length?", "长度用什么单位测量？"),
-            listOf("Килограмм", "Метр", "Секунда", "Литр"),
-            1,
-            tr(lang, "Длину измеряют в метрах (м). Килограмм — единица массы, секунда — времени.", "Length is measured in metres (m). Kilograms measure mass and seconds measure time.", "长度用米（m）测量。千克测质量，秒测时间。")
+            tr(lang, "Чем измеряют длину карандаша?", "What can you use to measure a pencil?", "用什么测量铅笔的长度？"),
+            listOf("Линейка", "Часы", "Весы", "Термометр"), 0,
+            tr(lang, "Линейка помогает измерять длину. Обычно результат записывают в сантиметрах.", "A ruler measures length. The result is often written in centimetres.", "尺子可以测量长度，结果通常用厘米表示。")
         ),
         Question(
-            tr(lang, "Что нужно знать, чтобы найти скорость?", "What do you need to calculate speed?", "计算速度需要知道什么？"),
-            listOf("Массу и объём", "Путь и время", "Температуру и массу", "Силу и площадь"),
-            1,
-            tr(lang, "Средняя скорость равна пути, делённому на время: v = s / t.", "Average speed equals distance divided by time: v = s / t.", "平均速度等于路程除以时间：v = s / t。")
+            tr(lang, "Что произойдёт с неподвижным мячом, если его толкнуть?", "What happens when you push a ball at rest?", "推动静止的球会发生什么？"),
+            listOf("Он начнёт двигаться", "Он станет тяжелее", "Он исчезнет", "Ничего не изменится"), 0,
+            tr(lang, "Толчок может изменить движение тела: неподвижный мяч начнёт двигаться.", "A push can change an object's motion: a ball at rest starts moving.", "推力可以改变物体的运动状态：静止的球会开始运动。")
         ),
         Question(
-            tr(lang, "Как называется сила, притягивающая тела к Земле?", "What force attracts objects toward Earth?", "使物体被地球吸引的力叫什么？"),
-            listOf("Сила трения", "Сила упругости", "Сила тяжести", "Сила Архимеда"),
-            2,
-            tr(lang, "Сила тяжести — сила, с которой Земля притягивает тела.", "Gravity is the force with which Earth attracts objects.", "重力是地球对物体的吸引力。")
+            tr(lang, "Что нужно, чтобы увидеть предмет?", "What do you need to see an object?", "看见物体需要什么？"),
+            listOf("Только звук", "Свет", "Только тепло", "Магнит"), 1,
+            tr(lang, "Чтобы увидеть предмет, свет от него должен попасть в наши глаза.", "To see an object, light from it must reach our eyes.", "要看见物体，来自物体的光必须进入我们的眼睛。")
         )
     )
 }
@@ -315,6 +313,23 @@ private fun AxiomBottomBar(lang: Lang, selected: Tab, onSelect: (Tab) -> Unit) {
     }
 }
 
+private fun gradeOverview(lang: Lang, grade: Int): String = when (grade) {
+    1 -> tr(lang, "Счёт, сложение, вычитание, формы и измерения.", "Counting, addition, subtraction, shapes and measurement.", "数数、加法、减法、图形与测量。")
+    2 -> tr(lang, "Таблица умножения, деление, длина, масса и время.", "Multiplication, division, length, mass and time.", "乘法、除法、长度、质量与时间。")
+    3 -> tr(lang, "Дроби, периметр, площадь, задачи в несколько действий.", "Fractions, perimeter, area and multi-step problems.", "分数、周长、面积与多步骤应用题。")
+    4 -> tr(lang, "Десятичные числа, углы, координаты и основы данных.", "Decimals, angles, coordinates and data basics.", "小数、角度、坐标与数据基础。")
+    5 -> tr(lang, "Обыкновенные дроби, проценты, геометрия и измерения.", "Fractions, percentages, geometry and measurement.", "分数、百分数、几何与测量。")
+    6 -> tr(lang, "Отрицательные числа, отношения, пропорции и площадь.", "Negative numbers, ratios, proportions and area.", "负数、比与比例、面积。")
+    7 -> tr(lang, "Алгебра, линейные уравнения, сила, движение и давление.", "Algebra, linear equations, forces, motion and pressure.", "代数、一次方程、力、运动与压强。")
+    8 -> tr(lang, "Функции, системы уравнений, энергия, тепло и электричество.", "Functions, systems, energy, heat and electricity.", "函数、方程组、能量、热与电学。")
+    9 -> tr(lang, "Квадратные уравнения, вероятность, волны и оптика.", "Quadratics, probability, waves and optics.", "二次方程、概率、波与光学。")
+    10 -> tr(lang, "Тригонометрия, производная, механика и термодинамика.", "Trigonometry, derivatives, mechanics and thermodynamics.", "三角函数、导数、力学与热力学。")
+    11 -> tr(lang, "Интегралы, вероятности, электродинамика и магнитное поле.", "Integrals, probability, electrodynamics and magnetic fields.", "积分、概率、电动力学与磁场。")
+    12 -> tr(lang, "Углублённая математика, лабораторная физика и подготовка к вузу.", "Advanced mathematics, physics labs and university preparation.", "高等数学、物理实验与大学预备。")
+    13 -> tr(lang, "Линейная алгебра, анализ, дифференциальные уравнения и современная физика.", "Linear algebra, analysis, differential equations and modern physics.", "线性代数、数学分析、微分方程与现代物理。")
+    else -> tr(lang, "Нестандартные задачи, доказательства, моделирование и олимпиадные методы.", "Non-routine problems, proofs, modelling and olympiad methods.", "非常规问题、证明、建模与竞赛方法。")
+}
+
 @Composable
 private fun PathScreen(
     lang: Lang,
@@ -398,6 +413,18 @@ a new discovery.", "每一步，
                 tr(lang, "Твой маршрут обучения", "Your learning path", "你的学习路线"),
                 color = AxiomMuted, fontSize = 12.sp
             )
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.AutoAwesome, null, tint = AxiomBlue)
+                    Spacer(Modifier.width(10.dp))
+                    Text(gradeOverview(lang, grade), color = AxiomInk, fontSize = 12.sp, lineHeight = 17.sp)
+                }
+            }
         }
         item {
             SubjectLessonCard(
