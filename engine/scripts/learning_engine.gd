@@ -15,7 +15,7 @@ static func pending_count(state: Dictionary, subject: String) -> int:
     for value in state.values():
         var memory: Dictionary = value
         if str(memory.get("subject", "")) == subject:
-            var keys: Array = memory.get("review_keys", [])
+            var keys: Array = memory.get("mistake_keys", [])
             total += keys.size()
     return total
 
@@ -35,19 +35,27 @@ static func record_answer(state: Dictionary, subject: String, question: Dictiona
     elif history.length() >= 4 and miss_count >= 2:
         next_difficulty = maxi(1, current_difficulty - 1)
 
-    var review_keys: Array = old.get("review_keys", []).duplicate()
-    if review_keys.is_empty() and int(old.get("misses", 0)) > 0 and old.has("question_key"):
-        review_keys.append(str(old["question_key"]))
+    var scheduled_keys: Array = old.get("scheduled_keys", []).duplicate()
+    var mistake_keys: Array = old.get("mistake_keys", []).duplicate()
+    # Migrate previously stored single-card state.
+    if scheduled_keys.is_empty() and old.has("question_key"):
+        scheduled_keys.append(str(old["question_key"]))
+    if mistake_keys.is_empty() and int(old.get("misses", 0)) > 0 and old.has("question_key"):
+        mistake_keys.append(str(old["question_key"]))
     var task_key := _question_key(question)
+    if not scheduled_keys.has(task_key):
+        scheduled_keys.append(task_key)
+    while scheduled_keys.size() > 20:
+        scheduled_keys.pop_front()
     # Keep separate missed tasks even when they belong to the same topic.
     if not correct:
-        if not review_keys.has(task_key):
-            review_keys.append(task_key)
-        while review_keys.size() > 5:
-            review_keys.pop_front()
+        if not mistake_keys.has(task_key):
+            mistake_keys.append(task_key)
+        while mistake_keys.size() > 5:
+            mistake_keys.pop_front()
     elif bool(question.get("is_review", false)):
-        review_keys.erase(task_key)
-    var misses := review_keys.size()
+        mistake_keys.erase(task_key)
+    var misses := mistake_keys.size()
     var repetitions := int(old.get("repetitions", 0)) + 1 if correct else 0
     var interval_minutes := 24 * 60
     if correct:
@@ -71,7 +79,8 @@ static func record_answer(state: Dictionary, subject: String, question: Dictiona
         "interval_minutes": interval_minutes,
         "due_at": int(Time.get_unix_time_from_system()) + interval_minutes * 60,
         "question_key": task_key,
-        "review_keys": review_keys.duplicate()
+        "scheduled_keys": scheduled_keys.duplicate(),
+        "mistake_keys": mistake_keys.duplicate()
     }
 
 static func build_session(
@@ -92,8 +101,8 @@ static func build_session(
         var eligible := int(memory.get("misses", 0)) > 0 if review_only else int(memory.get("due_at", 0)) <= now
         if not eligible:
             continue
-        var review_keys: Array = memory.get("review_keys", [])
-        for wanted_key_value in review_keys:
+        var task_keys: Array = memory.get("mistake_keys", []) if review_only else memory.get("scheduled_keys", [])
+        for wanted_key_value in task_keys:
             var wanted_key := str(wanted_key_value)
             for question in bank:
                 if _question_key(question) == wanted_key and not used.has(wanted_key):
