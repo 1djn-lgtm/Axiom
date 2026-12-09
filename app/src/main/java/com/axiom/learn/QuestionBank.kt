@@ -139,7 +139,7 @@ internal object QuestionBank {
             "lens" -> Generated(tr(lang, "Фокусное расстояние собирающей линзы 10 см. Оптическая сила в диоптриях?", "A converging lens has focal length 10 cm. Find optical power in dioptres.", "凸透镜焦距为 10 厘米。求屈光度。"), 10, "D=1/f; 10 см = 0,1 м, поэтому D=10 дптр.", "D=1/f; 10 cm = 0.1 m, so D=10 dioptres.", "D=1/f；10 厘米 = 0.1 米，因此 D=10 屈光度。")
             else -> Generated(tr(lang, "Для физической модели с параметрами $m и $n найди произведение величин.", "For a physical model with parameters $m and $n, find their product.", "物理模型参数为 $m 和 $n，求它们的乘积。"), m*n, "Подставь заданные значения в соответствующую формулу модели.", "Substitute the given values into the model's formula.", "将给定数值代入模型公式。")
         }
-        return makeQuestion(Subject.PHYSICS, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant)
+        return makeQuestion(Subject.PHYSICS, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant, lang)
     }
 
     private fun makeQuestion(subject: Subject, grade: Int, kind: String, prompt: String, answer: Double, er: String, ee: String, ez: String, family: Int, variant: Int, lang: Lang): Question {
