@@ -57,20 +57,15 @@ internal object LearningEngine {
             else -> currentDifficulty
         }
 
-        val oldMisses = old?.misses ?: 0
-        // A normal retry does not erase a lapse. Only a successful spaced-review card clears it.
-        val nextMisses = when {
-            !correct -> oldMisses + 1
-            question.isReview -> 0
-            else -> oldMisses
-        }
-        val nextRepetitions = if (correct) (old?.repetitions ?: 0) + 1 else 0
         val previousReviewKeys = old?.let(::reviewKeys).orEmpty()
+        // Normal retries keep all lapsed task keys; a successful review removes only that task.
         val nextReviewKeys = when {
             !correct -> (previousReviewKeys + questionKey(question)).distinct().takeLast(5)
             question.isReview -> previousReviewKeys.filterNot { it == questionKey(question) }
             else -> previousReviewKeys
         }
+        val nextMisses = nextReviewKeys.size
+        val nextRepetitions = if (correct) (old?.repetitions ?: 0) + 1 else 0
         val intervalMinutes = if (correct) {
             when (nextRepetitions) {
                 1 -> 24 * 60
@@ -162,7 +157,7 @@ internal object LearningEngine {
             .asSequence()
             .filter { it.subject == subject && it.misses > 0 && it.reviewQuestionKeys.isNotBlank() }
             .sortedWith(compareByDescending<SkillMemory> { it.misses }.thenBy { it.dueAtEpochMs })
-            .mapNotNull { findQuestion(lang, it)?.copy(isReview = true) }
+            .flatMap { memory -> reviewKeys(memory).mapNotNull { findQuestion(lang, memory, it)?.copy(isReview = true) } }
             .distinctBy(::questionKey)
             .take(count)
             .toList()
