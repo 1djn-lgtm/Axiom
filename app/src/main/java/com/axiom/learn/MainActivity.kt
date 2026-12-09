@@ -63,9 +63,9 @@ private fun dayStamp(offset: Int = 0): String {
     return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
 }
 
-private enum class Lang { RU, EN, ZH }
+internal enum class Lang { RU, EN, ZH }
 private enum class Tab { PATH, PRACTICE, AWARDS, PROFILE }
-private enum class Subject { MATH, PHYSICS }
+internal enum class Subject { MATH, PHYSICS }
 
 private val AxiomGreen = Color(0xFF58CC02)
 private val AxiomGreenDark = Color(0xFF3D9F00)
@@ -80,11 +80,19 @@ private val AxiomOrange = Color(0xFFFFA52E)
 private fun tr(lang: Lang, ru: String, en: String, zh: String): String =
     when (lang) { Lang.RU -> ru; Lang.EN -> en; Lang.ZH -> zh }
 
-private data class Question(
+internal data class Question(
     val prompt: String,
     val choices: List<String>,
     val correct: Int,
-    val explanation: String
+    val explanation: String,
+    val grade: Int = 1,
+    val topic: String = "foundations",
+    val difficulty: Int = 1,
+    val skill: String = "",
+    val standard: String = "AXIOM-CORE",
+    val examTracks: List<String> = emptyList(),
+    val misconceptionTags: List<String> = emptyList(),
+    val estimatedSeconds: Int = 30
 )
 
 private fun questions(lang: Lang, subject: Subject): List<Question> {
