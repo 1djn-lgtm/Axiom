@@ -540,70 +540,248 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 if (showAccountInfo) {
+                    val currentUser = firebaseAuth?.currentUser
+                    val isSignedIn = currentUser != null && !currentUser.isAnonymous
                     AlertDialog(
-                        onDismissRequest = { showAccountInfo = false },
-                        title = { Text(tr(language, "Аккаунт Axiom", "Axiom account", "Axiom 账户")) },
+                        onDismissRequest = { if (!accountLoading) showAccountInfo = false },
+                        title = {
+                            Text(
+                                if (isSignedIn) tr(language, "Твой аккаунт", "Your account", "你的账户")
+                                else tr(language, "Аккаунт Axiom", "Axiom account", "Axiom 账户")
+                            )
+                        },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(if (firebaseAuth == null) tr(language, "Гостевой режим работает. Для аккаунтов добавь настройки Firebase в секреты сборки по инструкции в репозитории.", "Guest mode works. To enable accounts, add Firebase settings to build secrets using the repository guide.", "访客模式正常运行。要启用账户，请按照仓库指南添加 Firebase 构建密钥。") else tr(language, "Привяжи гостевой профиль к почте. Firebase сохранит UID, а прогресс будет синхронизироваться в облако.", "Link your guest profile to an email. Firebase keeps the UID and syncs progress to the cloud.", "将访客档案绑定到邮箱。Firebase 将保留 UID 并同步云端进度。"))
-                                if (firebaseAuth != null) {
-                                    OutlinedTextField(value = accountEmail, onValueChange = { accountEmail = it }, label = { Text("Email") }, singleLine = true)
-                                    OutlinedTextField(value = accountPassword, onValueChange = { accountPassword = it }, label = { Text(tr(language, "Пароль (от 6 символов)", "Password (6+ characters)", "密码（至少 6 位）")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AxiomMascot(
+                                        Modifier.size(72.dp),
+                                        owl = isSignedIn,
+                                        mood = if (isSignedIn) AxiomMascotMood.CELEBRATE else AxiomMascotMood.THINKING
+                                    )
+                                    Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            if (isSignedIn) currentUser?.email.orEmpty()
+                                            else tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
+                                            color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp
+                                        )
+                                        Text(
+                                            if (isSignedIn) {
+                                                if (currentUser?.isEmailVerified == true)
+                                                    tr(language, "Почта подтверждена", "Email verified", "邮箱已验证")
+                                                else tr(language, "Почта ещё не подтверждена", "Email not verified yet", "邮箱尚未验证")
+                                            } else tr(language, "Прогресс пока хранится на устройстве", "Your progress is saved on this device", "进度暂时保存在本设备"),
+                                            color = AxiomMuted, fontSize = 10.sp
+                                        )
+                                    }
                                 }
-                                if (accountMessage.isNotBlank()) Text(accountMessage, color = AxiomBlue, fontSize = 12.sp)
+                                if (firebaseAuth == null) {
+                                    Text(
+                                        tr(
+                                            language,
+                                            "Гостевой режим работает без регистрации. Для аккаунтов и синхронизации нужно добавить настройки Firebase в секреты сборки по docs/FIREBASE_SETUP.md.",
+                                            "Guest mode works without registration. To enable accounts and sync, add the Firebase build secrets described in docs/FIREBASE_SETUP.md.",
+                                            "访客模式无需注册即可使用。要启用账户和同步，请按照 docs/FIREBASE_SETUP.md 配置 Firebase 构建密钥。"
+                                        ),
+                                        color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp
+                                    )
+                                } else if (isSignedIn) {
+                                    Text(
+                                        tr(language, "Прогресс привязан к этому аккаунту. На другом устройстве войди с тем же адресом почты.", "Your progress is linked to this account. Sign in with the same email on another device.", "进度已关联到此账户。换设备时使用相同邮箱登录即可。"),
+                                        color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp
+                                    )
+                                    if (currentUser?.isEmailVerified == false) {
+                                        OutlinedButton(
+                                            enabled = !accountLoading,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = {
+                                                accountLoading = true
+                                                currentUser.sendEmailVerification().addOnCompleteListener { result ->
+                                                    accountLoading = false
+                                                    accountMessage = if (result.isSuccessful)
+                                                        tr(language, "Письмо отправлено. Проверь почту.", "Verification email sent. Check your inbox.", "验证邮件已发送，请检查邮箱。")
+                                                    else friendlyAuthMessage(result.exception, language)
+                                                }
+                                            }
+                                        ) {
+                                            Text(tr(language, "Отправить письмо подтверждения", "Resend verification email", "重新发送验证邮件"))
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        enabled = !accountLoading,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            val email = currentUser?.email
+                                            if (email.isNullOrBlank()) return@OutlinedButton
+                                            accountLoading = true
+                                            firebaseAuth.sendPasswordResetEmail(email).addOnCompleteListener { result ->
+                                                accountLoading = false
+                                                accountMessage = if (result.isSuccessful)
+                                                    tr(language, "Ссылка для смены пароля отправлена на почту.", "Password reset link sent to your email.", "密码重置链接已发送到邮箱。")
+                                                else friendlyAuthMessage(result.exception, language)
+                                            }
+                                        }
+                                    ) { Text(tr(language, "Сбросить пароль", "Reset password", "重置密码")) }
+                                    OutlinedButton(
+                                        enabled = !accountLoading,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            accountLoading = true
+                                            firebaseAuth.signOut()
+                                            firebaseAuth.signInAnonymously().addOnCompleteListener { result ->
+                                                accountLoading = false
+                                                showAccountInfo = false
+                                                accountPassword = ""
+                                                accountMessage = if (result.isSuccessful)
+                                                    tr(language, "Ты вышел из аккаунта. Гостевой режим снова активен.", "You signed out. Guest mode is active again.", "你已退出账户，访客模式已重新启用。")
+                                                else friendlyAuthMessage(result.exception, language)
+                                            }
+                                        }
+                                    ) { Text(tr(language, "Выйти из аккаунта", "Sign out", "退出账户")) }
+                                } else {
+                                    Text(
+                                        if (accountMode == AccountMode.CREATE)
+                                            tr(language, "Создай аккаунт или привяжи почту к гостевому профилю — так проще восстановить прогресс.", "Create an account or link an email to your guest profile to restore progress later.", "创建账户或将邮箱关联到访客档案，以便以后恢复进度。")
+                                        else tr(language, "Войди, чтобы восстановить облачный прогресс. Локальный прогресс объединится с сохранённым.", "Sign in to restore cloud progress. Local progress will be merged with the saved profile.", "登录以恢复云端进度。本地进度会与已保存的档案合并。"),
+                                        color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp
+                                    )
+                                    OutlinedTextField(
+                                        value = accountEmail,
+                                        onValueChange = { accountEmail = it.trimStart() },
+                                        label = { Text("Email") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = accountPassword,
+                                        onValueChange = { accountPassword = it },
+                                        label = { Text(tr(language, "Пароль (минимум 6 символов)", "Password (at least 6 characters)", "密码（至少 6 位）")) },
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(
+                                            enabled = !accountLoading,
+                                            onClick = {
+                                                accountMode = if (accountMode == AccountMode.CREATE) AccountMode.SIGN_IN else AccountMode.CREATE
+                                                accountMessage = ""
+                                            }
+                                        ) {
+                                            Text(
+                                                if (accountMode == AccountMode.CREATE)
+                                                    tr(language, "Уже есть аккаунт? Войти", "Already have an account? Sign in", "已有账户？登录")
+                                                else tr(language, "Нет аккаунта? Создать", "New here? Create account", "没有账户？创建账户"),
+                                                fontSize = 10.sp
+                                            )
+                                        }
+                                        Spacer(Modifier.weight(1f))
+                                        if (accountMode == AccountMode.SIGN_IN) {
+                                            TextButton(
+                                                enabled = !accountLoading && accountEmail.contains("@"),
+                                                onClick = {
+                                                    accountLoading = true
+                                                    firebaseAuth.sendPasswordResetEmail(accountEmail.trim()).addOnCompleteListener { result ->
+                                                        accountLoading = false
+                                                        accountMessage = if (result.isSuccessful)
+                                                            tr(language, "Ссылка отправлена на почту.", "Reset link sent to your email.", "重置链接已发送到邮箱。")
+                                                        else friendlyAuthMessage(result.exception, language)
+                                                    }
+                                                }
+                                            ) { Text(tr(language, "Забыли пароль?", "Forgot password?", "忘记密码？"), fontSize = 10.sp) }
+                                        }
+                                    }
+                                }
+                                if (accountMessage.isNotBlank()) {
+                                    Surface(
+                                        color = AxiomBlue.copy(alpha = .10f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(accountMessage, Modifier.fillMaxWidth().padding(10.dp), color = AxiomInk, fontSize = 10.sp, lineHeight = 15.sp)
+                                    }
+                                }
                             }
                         },
                         confirmButton = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                TextButton(
-                                    enabled = firebaseAuth != null && accountEmail.contains("@") && accountPassword.length >= 6,
+                            if (firebaseAuth != null && !isSignedIn) {
+                                Button(
+                                    enabled = !accountLoading && accountEmail.contains("@") && accountPassword.length >= 6,
                                     onClick = {
-                                        val auth = firebaseAuth
-                                        if (auth != null) {
-                                            linkAxiomGuestToEmail(auth, accountEmail.trim(), accountPassword)
-                                                .addOnCompleteListener { result ->
-                                                    if (result.isSuccessful) {
-                                                        syncAxiomProfile(auth, xp, lessonsDone, language.name, streak)
-                                                        showAccountInfo = false
-                                                        accountPassword = ""
-                                                        accountMessage = ""
-                                                    } else accountMessage = result.exception?.localizedMessage ?: "Account creation failed"
-                                                }
+                                        accountLoading = true
+                                        val task = if (accountMode == AccountMode.CREATE) {
+                                            linkAxiomGuestToEmail(firebaseAuth, accountEmail.trim(), accountPassword)
+                                        } else {
+                                            firebaseAuth.signInWithEmailAndPassword(accountEmail.trim(), accountPassword)
                                         }
-                                    }
-                                ) { Text(tr(language, "Создать", "Create", "创建")) }
-                                TextButton(
-                                    enabled = firebaseAuth != null && accountEmail.contains("@") && accountPassword.length >= 6,
-                                    onClick = {
-                                        val auth = firebaseAuth
-                                        if (auth != null) {
-                                            auth.signInWithEmailAndPassword(accountEmail.trim(), accountPassword)
-                                                .addOnCompleteListener { result ->
-                                                    if (result.isSuccessful) {
-                                                        val user = auth.currentUser
-                                                        if (user != null) {
-                                                            com.google.firebase.firestore.FirebaseFirestore.getInstance(auth.app)
-                                                                .collection("users").document(user.uid).get()
-                                                                .addOnSuccessListener { document ->
-                                                                    scope.launch {
-                                                                        applicationContext.axiomStore.edit { prefs ->
-                                                                            prefs[XP_KEY] = maxOf(prefs[XP_KEY] ?: 0, document.getLong("xp")?.toInt() ?: 0)
-                                                                            prefs[DONE_KEY] = maxOf(prefs[DONE_KEY] ?: 0, document.getLong("lessonsDone")?.toInt() ?: 0)
-                                                                            document.getString("language")?.let { prefs[LANG_KEY] = it }
-                                                                        }
+                                        task.addOnCompleteListener { result ->
+                                            accountLoading = false
+                                            if (result.isSuccessful) {
+                                                val user = firebaseAuth.currentUser
+                                                if (accountMode == AccountMode.CREATE) {
+                                                    user?.sendEmailVerification()
+                                                    scope.launch {
+                                                        syncAxiomProfile(
+                                                            firebaseAuth, xp, lessonsDone, language.name, streak,
+                                                            LearningEngine.serialize(engineState)
+                                                        )
+                                                    }
+                                                    accountMessage = tr(language, "Аккаунт создан и привязан. Мы отправили письмо для подтверждения почты.", "Account created and linked. A verification email has been sent.", "账户已创建并关联。验证邮件已发送。")
+                                                    accountPassword = ""
+                                                } else if (user != null) {
+                                                    com.google.firebase.firestore.FirebaseFirestore.getInstance(firebaseAuth.app)
+                                                        .collection("users").document(user.uid).get()
+                                                        .addOnSuccessListener { document ->
+                                                            scope.launch {
+                                                                applicationContext.axiomStore.edit { prefs ->
+                                                                    prefs[XP_KEY] = maxOf(prefs[XP_KEY] ?: 0, document.getLong("xp")?.toInt() ?: 0)
+                                                                    prefs[DONE_KEY] = maxOf(prefs[DONE_KEY] ?: 0, document.getLong("lessonsDone")?.toInt() ?: 0)
+                                                                    prefs[STREAK_KEY] = maxOf(prefs[STREAK_KEY] ?: 0, document.getLong("streak")?.toInt() ?: 0)
+                                                                    document.getString("language")?.let { prefs[LANG_KEY] = it }
+                                                                    val cloudSkills = document.getString("skillState")
+                                                                    if (prefs[SKILL_STATE_KEY].isNullOrBlank() && !cloudSkills.isNullOrBlank()) {
+                                                                        prefs[SKILL_STATE_KEY] = cloudSkills
                                                                     }
                                                                 }
+                                                                val restored = applicationContext.axiomStore.data.first()
+                                                                xp = restored[XP_KEY] ?: 0
+                                                                lessonsDone = restored[DONE_KEY] ?: 0
+                                                                streak = restored[STREAK_KEY] ?: 0
+                                                                engineState = LearningEngine.deserialize(restored[SKILL_STATE_KEY])
+                                                                syncAxiomProfile(
+                                                                    firebaseAuth, xp, lessonsDone,
+                                                                    restored[LANG_KEY] ?: language.name, streak,
+                                                                    LearningEngine.serialize(engineState)
+                                                                )
+                                                                showAccountInfo = false
+                                                                accountPassword = ""
+                                                            }
                                                         }
-                                                        showAccountInfo = false
-                                                        accountPassword = ""
-                                                    } else accountMessage = result.exception?.localizedMessage ?: "Sign-in failed"
+                                                        .addOnFailureListener { error ->
+                                                            accountMessage = friendlyAuthMessage(error, language)
+                                                        }
                                                 }
+                                            } else {
+                                                accountMessage = friendlyAuthMessage(result.exception, language)
+                                            }
                                         }
                                     }
-                                ) { Text(tr(language, "Войти", "Sign in", "登录")) }
+                                ) {
+                                    Text(
+                                        when {
+                                            accountLoading -> tr(language, "Подключаем…", "Connecting…", "连接中…")
+                                            accountMode == AccountMode.CREATE -> tr(language, "Создать аккаунт", "Create account", "创建账户")
+                                            else -> tr(language, "Войти", "Sign in", "登录")
+                                        }
+                                    )
+                                }
+                            } else {
+                                TextButton(onClick = { showAccountInfo = false }) { Text(tr(language, "Готово", "Done", "完成")) }
                             }
                         },
-                        dismissButton = { TextButton(onClick = { showAccountInfo = false }) { Text(tr(language, "Закрыть", "Close", "关闭")) } }
+                        dismissButton = {
+                            TextButton(enabled = !accountLoading, onClick = { showAccountInfo = false }) {
+                                Text(tr(language, "Закрыть", "Close", "关闭"))
+                            }
+                        }
                     )
                 }
             }
