@@ -149,9 +149,6 @@ func _start_lesson(subject: String) -> void:
     _build_quest_popup()
     _show_question()
     quest_popup.popup_centered(Vector2i(570, 650))
-    quest_popup.scale = Vector2(0.94, 0.94)
-    var tween := create_tween()
-    tween.tween_property(quest_popup, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _build_quest_popup() -> void:
     if is_instance_valid(quest_popup):
