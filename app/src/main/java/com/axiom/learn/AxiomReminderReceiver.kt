@@ -14,6 +14,18 @@ import androidx.core.app.NotificationManagerCompat
 
 internal class AxiomReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            val saved = context.getSharedPreferences("axiom_reminder", Context.MODE_PRIVATE)
+            if (saved.getBoolean("enabled", false)) {
+                AxiomReminderScheduler.schedule(
+                    context,
+                    saved.getInt("hour", 19),
+                    saved.getInt("minute", 0),
+                    saved.getString("language", "RU") ?: "RU"
+                )
+            }
+            return
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
