@@ -1,6 +1,7 @@
 extends Control
 
 const FoxMascot = preload("res://scripts/fox_mascot.gd")
+const LearningEngine = preload("res://scripts/learning_engine.gd")
 const NAVY := Color("#172B4D")
 const GREEN := Color("#58CC02")
 const CANVAS := Color("#F4F7FB")
@@ -20,6 +21,10 @@ var question_label: Label
 var choices_box: VBoxContainer
 var feedback_label: Label
 var next_button: Button
+var math_review_button: Button
+var physics_review_button: Button
+var skill_memory: Dictionary = {}
+var active_review_only := false
 
 func _ready() -> void:
     _load_progress()
@@ -111,6 +116,20 @@ func _build_ui() -> void:
     physics_button.pressed.connect(func(): _start_lesson("Physics"))
     column.add_child(physics_button)
 
+    var review_title := Label.new()
+    review_title.text = "REVIEW YOUR MISTAKES"
+    review_title.add_theme_color_override("font_color", MUTED)
+    review_title.add_theme_font_size_override("font_size", 12)
+    column.add_child(review_title)
+
+    math_review_button = _action_button("∑   Review mathematics (0)", Color("#FFF0D8"))
+    math_review_button.pressed.connect(func(): _start_lesson("Mathematics", true))
+    column.add_child(math_review_button)
+
+    physics_review_button = _action_button("⚛   Review physics (0)", Color("#E7F4FC"))
+    physics_review_button.pressed.connect(func(): _start_lesson("Physics", true))
+    column.add_child(physics_review_button)
+
     status_label = Label.new()
     status_label.text = "Guest mode · progress stays on this device"
     status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -141,9 +160,14 @@ func _stat_card(label: String, value: String) -> Control:
         lessons_value_label = bottom
     return panel
 
-func _start_lesson(subject: String) -> void:
+func _start_lesson(subject: String, review_only: bool = false) -> void:
     active_subject = subject
-    active_questions = _math_questions() if subject == "Mathematics" else _physics_questions()
+    active_review_only = review_only
+    var bank := _math_questions() if subject == "Mathematics" else _physics_questions()
+    active_questions = LearningEngine.build_session(bank, skill_memory, subject, 5, review_only)
+    if active_questions.is_empty():
+        status_label.text = "No saved mistakes yet. Complete a lesson first."
+        return
     question_index = 0
     correct_answers = 0
     _build_quest_popup()
@@ -201,7 +225,8 @@ func _build_quest_popup() -> void:
 
 func _show_question() -> void:
     var question: Dictionary = active_questions[question_index]
-    question_label.text = question["prompt"]
+    var review_prefix := "↻ REVIEW   ·   " if bool(question.get("is_review", false)) else ""
+    question_label.text = review_prefix + "ADAPTIVE LEVEL " + str(question.get("difficulty", 1)) + "/5\n" + str(question["prompt"])
     feedback_label.text = ""
     next_button.visible = false
     for child in choices_box.get_children():
@@ -215,6 +240,7 @@ func _show_question() -> void:
 func _choose_answer(choice_index: int) -> void:
     var question: Dictionary = active_questions[question_index]
     var correct := choice_index == int(question["correct"])
+    LearningEngine.record_answer(skill_memory, active_subject, question, correct)
     if correct:
         correct_answers += 1
         xp += 10
@@ -245,35 +271,46 @@ func _refresh_stats() -> void:
         xp_value_label.text = str(xp)
     if is_instance_valid(lessons_value_label):
         lessons_value_label.text = str(completed)
+    if is_instance_valid(math_review_button):
+        var math_count := LearningEngine.pending_count(skill_memory, "Mathematics")
+        math_review_button.text = "∑   Review mathematics (%d)" % math_count
+        math_review_button.disabled = math_count == 0
+    if is_instance_valid(physics_review_button):
+        var physics_count := LearningEngine.pending_count(skill_memory, "Physics")
+        physics_review_button.text = "⚛   Review physics (%d)" % physics_count
+        physics_review_button.disabled = physics_count == 0
 
 func _load_progress() -> void:
     var config := ConfigFile.new()
     if config.load("user://axiom_progress.cfg") == OK:
         xp = int(config.get_value("progress", "xp", 0))
         completed = int(config.get_value("progress", "completed", 0))
+        skill_memory = config.get_value("learning", "skills", {})
 
 func _save_progress() -> void:
     var config := ConfigFile.new()
     config.set_value("progress", "xp", xp)
     config.set_value("progress", "completed", completed)
+    config.set_value("learning", "skills", skill_memory)
     config.save("user://axiom_progress.cfg")
+    _refresh_stats()
 
 func _math_questions() -> Array[Dictionary]:
     return [
-        {"prompt": "What is 7 + 5?", "choices": ["10", "12", "13", "14"], "correct": 1, "explanation": "7 + 5 = 12. Make 10 first, then add 2."},
-        {"prompt": "Solve: x + 6 = 13.", "choices": ["5", "7", "8", "9"], "correct": 1, "explanation": "Subtract 6 from both sides: x = 7."},
-        {"prompt": "A rectangle is 4 cm by 3 cm. What is its area?", "choices": ["7 cm²", "12 cm²", "14 cm²", "16 cm²"], "correct": 1, "explanation": "Area = length × width = 4 × 3 = 12 cm²."},
-        {"prompt": "What is 25% of 80?", "choices": ["10", "15", "20", "25"], "correct": 2, "explanation": "25% is one quarter. 80 ÷ 4 = 20."},
-        {"prompt": "Continue the pattern: 2, 4, 6, ...", "choices": ["7", "8", "9", "10"], "correct": 1, "explanation": "The sequence increases by 2, so the next number is 8."}
+        {"prompt": "What is 7 + 5?", "choices": ["10", "12", "13", "14"], "correct": 1, "explanation": "7 + 5 = 12. Make 10 first, then add 2.", "skill": "arithmetic", "difficulty": 1},
+        {"prompt": "Solve: x + 6 = 13.", "choices": ["5", "7", "8", "9"], "correct": 1, "explanation": "Subtract 6 from both sides: x = 7.", "skill": "equations", "difficulty": 2},
+        {"prompt": "A rectangle is 4 cm by 3 cm. What is its area?", "choices": ["7 cm²", "12 cm²", "14 cm²", "16 cm²"], "correct": 1, "explanation": "Area = length × width = 4 × 3 = 12 cm².", "skill": "geometry", "difficulty": 2},
+        {"prompt": "What is 25% of 80?", "choices": ["10", "15", "20", "25"], "correct": 2, "explanation": "25% is one quarter. 80 ÷ 4 = 20.", "skill": "percentages", "difficulty": 3},
+        {"prompt": "Continue the pattern: 2, 4, 6, ...", "choices": ["7", "8", "9", "10"], "correct": 1, "explanation": "The sequence increases by 2, so the next number is 8.", "skill": "sequences", "difficulty": 1}
     ]
 
 func _physics_questions() -> Array[Dictionary]:
     return [
-        {"prompt": "A body travels 3 m, then another 4 m. What distance did it travel?", "choices": ["5 m", "6 m", "7 m", "8 m"], "correct": 2, "explanation": "Total distance is the sum of both segments: 3 + 4 = 7 m."},
-        {"prompt": "A car travels 20 m in 4 s. What is its speed?", "choices": ["4 m/s", "5 m/s", "6 m/s", "8 m/s"], "correct": 1, "explanation": "Speed = distance ÷ time = 20 ÷ 4 = 5 m/s."},
-        {"prompt": "A 2 kg object accelerates at 3 m/s². What force acts on it?", "choices": ["5 N", "6 N", "8 N", "9 N"], "correct": 1, "explanation": "Newton's second law: F = ma = 2 × 3 = 6 N."},
-        {"prompt": "A 12 V source is connected to a 3 Ω resistor. What current flows?", "choices": ["2 A", "3 A", "4 A", "6 A"], "correct": 2, "explanation": "Ohm's law: I = U/R = 12/3 = 4 A."},
-        {"prompt": "The angle of incidence is 35°. What is the angle of reflection?", "choices": ["25°", "35°", "55°", "70°"], "correct": 1, "explanation": "The law of reflection says the angle of reflection equals the angle of incidence."}
+        {"prompt": "A body travels 3 m, then another 4 m. What distance did it travel?", "choices": ["5 m", "6 m", "7 m", "8 m"], "correct": 2, "explanation": "Total distance is the sum of both segments: 3 + 4 = 7 m.", "skill": "measurement", "difficulty": 1},
+        {"prompt": "A car travels 20 m in 4 s. What is its speed?", "choices": ["4 m/s", "5 m/s", "6 m/s", "8 m/s"], "correct": 1, "explanation": "Speed = distance ÷ time = 20 ÷ 4 = 5 m/s.", "skill": "kinematics", "difficulty": 2},
+        {"prompt": "A 2 kg object accelerates at 3 m/s². What force acts on it?", "choices": ["5 N", "6 N", "8 N", "9 N"], "correct": 1, "explanation": "Newton's second law: F = ma = 2 × 3 = 6 N.", "skill": "dynamics", "difficulty": 3},
+        {"prompt": "A 12 V source is connected to a 3 Ω resistor. What current flows?", "choices": ["2 A", "3 A", "4 A", "6 A"], "correct": 2, "explanation": "Ohm's law: I = U/R = 12/3 = 4 A.", "skill": "electricity", "difficulty": 3},
+        {"prompt": "The angle of incidence is 35°. What is the angle of reflection?", "choices": ["25°", "35°", "55°", "70°"], "correct": 1, "explanation": "The law of reflection says the angle of reflection equals the angle of incidence.", "skill": "optics", "difficulty": 2}
     ]
 
 func _action_button(caption: String, color: Color) -> Button:
