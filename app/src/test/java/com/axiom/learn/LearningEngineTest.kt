@@ -39,6 +39,23 @@ class LearningEngineTest {
     }
 
     @Test
+    fun multipleMistakesInOneTopicAreTrackedIndependently() {
+        val questions = QuestionBank.build(Lang.RU, Subject.MATH, 7).take(2)
+        var state = emptyMap<String, SkillMemory>()
+        state = LearningEngine.recordAnswer(state, Subject.MATH, questions[0], false, 1_000L)
+        state = LearningEngine.recordAnswer(state, Subject.MATH, questions[1], false, 2_000L)
+
+        assertEquals(2, LearningEngine.pendingReviewCount(state, Subject.MATH))
+        assertEquals(2, LearningEngine.buildReviewSession(Lang.RU, Subject.MATH, state).size)
+
+        val firstReview = LearningEngine.recordAnswer(
+            state, Subject.MATH, questions[0].copy(isReview = true), true, 3_000L
+        )
+        assertEquals(1, LearningEngine.pendingReviewCount(firstReview, Subject.MATH))
+        assertEquals(questions[1].prompt, LearningEngine.buildReviewSession(Lang.RU, Subject.MATH, firstReview).single().prompt)
+    }
+
+    @Test
     fun successfulRecallSchedulesLongerIntervalAndClearsOneLapse() {
         val question = QuestionBank.build(Lang.RU, Subject.MATH, 6).first()
         val missed = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
