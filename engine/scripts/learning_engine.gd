@@ -14,8 +14,9 @@ static func pending_count(state: Dictionary, subject: String) -> int:
     var total := 0
     for value in state.values():
         var memory: Dictionary = value
-        if str(memory.get("subject", "")) == subject and int(memory.get("misses", 0)) > 0:
-            total += 1
+        if str(memory.get("subject", "")) == subject:
+            var keys: Array = memory.get("review_keys", [])
+            total += keys.size()
     return total
 
 static func record_answer(state: Dictionary, subject: String, question: Dictionary, correct: bool) -> void:
@@ -34,9 +35,19 @@ static func record_answer(state: Dictionary, subject: String, question: Dictiona
     elif history.length() >= 4 and miss_count >= 2:
         next_difficulty = maxi(1, current_difficulty - 1)
 
-    var old_misses := int(old.get("misses", 0))
-    # A normal retry does not erase an error; the dedicated spaced-review card does.
-    var misses := old_misses + 1 if not correct else (0 if bool(question.get("is_review", false)) else old_misses)
+    var review_keys: Array = old.get("review_keys", []).duplicate()
+    if review_keys.is_empty() and int(old.get("misses", 0)) > 0 and old.has("question_key"):
+        review_keys.append(str(old["question_key"]))
+    var task_key := _question_key(question)
+    # Keep separate missed tasks even when they belong to the same topic.
+    if not correct:
+        if not review_keys.has(task_key):
+            review_keys.append(task_key)
+        while review_keys.size() > 5:
+            review_keys.pop_front()
+    elif bool(question.get("is_review", false)):
+        review_keys.erase(task_key)
+    var misses := review_keys.size()
     var repetitions := int(old.get("repetitions", 0)) + 1 if correct else 0
     var interval_minutes := 24 * 60
     if correct:
@@ -59,7 +70,8 @@ static func record_answer(state: Dictionary, subject: String, question: Dictiona
         "misses": misses,
         "interval_minutes": interval_minutes,
         "due_at": int(Time.get_unix_time_from_system()) + interval_minutes * 60,
-        "question_key": _question_key(question)
+        "question_key": task_key,
+        "review_keys": review_keys.duplicate()
     }
 
 static func build_session(
@@ -80,16 +92,18 @@ static func build_session(
         var eligible := int(memory.get("misses", 0)) > 0 if review_only else int(memory.get("due_at", 0)) <= now
         if not eligible:
             continue
-        var wanted_key := str(memory.get("question_key", ""))
-        for question in bank:
-            if _question_key(question) == wanted_key and not used.has(wanted_key):
-                var review := question.duplicate(true)
-                review["is_review"] = true
-                result.append(review)
-                used[wanted_key] = true
-                break
-        if result.size() >= count:
-            return result
+        var review_keys: Array = memory.get("review_keys", [])
+        for wanted_key_value in review_keys:
+            var wanted_key := str(wanted_key_value)
+            for question in bank:
+                if _question_key(question) == wanted_key and not used.has(wanted_key):
+                    var review := question.duplicate(true)
+                    review["is_review"] = true
+                    result.append(review)
+                    used[wanted_key] = true
+                    break
+            if result.size() >= count:
+                return result
 
     if review_only:
         return result
