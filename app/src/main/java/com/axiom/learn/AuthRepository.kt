@@ -27,7 +27,7 @@ internal fun createAxiomFirebaseAuth(context: Context): FirebaseAuth? {
                     .setGcmSenderId(BuildConfig.AXIOM_FIREBASE_SENDER_ID)
                     .build(),
                 "axiom"
-            ) ?: return null
+            )
         FirebaseAuth.getInstance(app)
     } catch (_: Exception) {
         null
