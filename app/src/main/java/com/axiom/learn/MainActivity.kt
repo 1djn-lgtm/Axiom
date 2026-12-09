@@ -1,18 +1,29 @@
 package com.axiom.learn
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
@@ -20,53 +31,774 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.launch
 
-private val ComponentActivity.store by preferencesDataStore(name="axiom")
-private val XP=intPreferencesKey("xp")
-private val DONE=intPreferencesKey("done")
-private enum class Lang { RU, EN, ZH }
-private val green=Color(0xFF58CC02)
-private val ink=Color(0xFF263238)
-private val muted=Color(0xFF718096)
-private val bg=Color(0xFFF7F9FC)
+private val Context.axiomStore by preferencesDataStore(name = "axiom_progress")
+private val XP_KEY = intPreferencesKey("xp")
+private val DONE_KEY = intPreferencesKey("lessons_done")
 
-class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
-  setContent {
-   val scope= rememberCoroutineScope()
-   var lang by remember { mutableStateOf(Lang.RU) }
-   var xp by remember { mutableIntStateOf(0) }
-   var done by remember { mutableIntStateOf(0) }
-   var lesson by remember { mutableStateOf(false) }
-   var answer by remember { mutableIntStateOf(-1) }
-   var checked by remember { mutableStateOf(false) }
-   LaunchedEffect(Unit){store.data.collect{xp=it[XP]?:0;done=it[DONE]?:0}}
-   MaterialTheme(colorScheme=lightColorScheme(primary=green,background=bg,surface=Color.White,onSurface=ink)){
-    Surface(Modifier.fillMaxSize(),color=bg){
-     if(lesson) {
-      Column(Modifier.fillMaxSize().padding(22.dp),verticalArrangement=Arrangement.spacedBy(20.dp)){
-       Text("✕                                      ❤️ 5",fontSize=18.sp,modifier=Modifier.clickable{lesson=false})
-       Text(if(lang==Lang.RU)"Первые шаги" else if(lang==Lang.EN)"First steps" else "第一步",color=green,fontWeight=FontWeight.Bold)
-       Text(if(lang==Lang.RU)"Сколько будет 7 + 5?" else if(lang==Lang.EN)"What is 7 + 5?" else "7 + 5 等于多少？",fontSize=28.sp,fontWeight=FontWeight.ExtraBold)
-       listOf("10","12","13","14").forEachIndexed{i,v->
-        Card(Modifier.fillMaxWidth().clickable{if(!checked)answer=i},colors=CardDefaults.cardColors(containerColor=if(answer==i)Color(0xFFEAF8FF) else Color.White),shape=RoundedCornerShape(15.dp)){Text(v,Modifier.padding(20.dp),fontSize=20.sp,fontWeight=FontWeight.Bold)}
-       }
-       if(checked)Text(if(answer==1)"✓ "+(if(lang==Lang.RU)"Верно! +10 XP" else if(lang==Lang.EN)"Correct! +10 XP" else "答对了！+10经验值") else if(lang==Lang.RU)"Попробуй ещё раз" else if(lang==Lang.EN)"Try again" else "再试一次",color=green,fontWeight=FontWeight.Bold)
-       Spacer(Modifier.weight(1f))
-       Button(onClick={if(checked){if(answer==1)scope.launch{store.edit{it[XP]=(it[XP]?:0)+10;it[DONE]=(it[DONE]?:0)+1}};lesson=false;answer=-1;checked=false}else checked=true},enabled=answer>=0||checked,modifier=Modifier.fillMaxWidth().height(55.dp)){Text(if(checked)"OK" else if(lang==Lang.ZH)"检查" else if(lang==Lang.EN)"Check" else "Проверить")}
-      }
-     } else {
-      LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
-       item{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("AXIOM",color=green,fontSize=28.sp,fontWeight=FontWeight.Black);Text(if(lang==Lang.RU)"Учись. Играй. Открывай новое." else if(lang==Lang.EN)"Learn. Play. Discover." else "学习 · 游戏 · 探索",color=muted)};Row{listOf(Lang.RU to "RU",Lang.EN to "EN",Lang.ZH to "中").forEach{(l,s)->Text(s,Modifier.clickable{lang=l}.padding(7.dp),color=if(lang==l)green else muted,fontWeight=FontWeight.Bold)}}}}
-       item{Text("❤️ 5          ⚡ $xp XP          🔥 0",Modifier.fillMaxWidth().padding(15.dp),fontWeight=FontWeight.Bold)}
-       item{Card(colors=CardDefaults.cardColors(containerColor=Color(0xFFEAF8FF))){Column(Modifier.padding(18.dp)){Text(if(lang==Lang.RU)"ЦЕЛЬ ДНЯ" else if(lang==Lang.EN)"DAILY GOAL" else "每日目标",color=Color(0xFF1CB0F6),fontWeight=FontWeight.Bold);Text(if(lang==Lang.RU)"Каждый день становись сильнее" else if(lang==Lang.EN)"A little progress every day" else "每天进步一点点",fontSize=20.sp);LinearProgressIndicator(progress={done.coerceAtMost(3)/3f},Modifier.fillMaxWidth().padding(top=10.dp))}}
-       item{Text(if(lang==Lang.RU)"ТВОЙ ПУТЬ" else if(lang==Lang.EN)"YOUR PATH" else "你的学习路径",color=muted,fontWeight=FontWeight.Bold);Text(if(lang==Lang.RU)"1 класс" else if(lang==Lang.EN)"Grade 1" else "一年级",fontSize=26.sp,fontWeight=FontWeight.ExtraBold)}
-       item{Card(onClick={lesson=true},shape=RoundedCornerShape(20.dp)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Text("➕",fontSize=28.sp);Spacer(Modifier.width(15.dp));Column(Modifier.weight(1f)){Text(if(lang==Lang.RU)"Математика" else if(lang==Lang.EN)"Mathematics" else "数学",fontSize=19.sp,fontWeight=FontWeight.Bold);Text(if(lang==Lang.RU)"Числа вокруг нас" else if(lang==Lang.EN)"Numbers around us" else "身边的数字",color=muted)};Text("›",fontSize=28.sp,color=green)}}}
-       item{Card(shape=RoundedCornerShape(20.dp)){Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically){Text("⚛️",fontSize=28.sp);Spacer(Modifier.width(15.dp));Column{Text(if(lang==Lang.RU)"Физика" else if(lang==Lang.EN)"Physics" else "物理",fontSize=19.sp,fontWeight=FontWeight.Bold);Text(if(lang==Lang.RU)"Движение и энергия" else if(lang==Lang.EN)"Motion and energy" else "运动与能量",color=muted)}}}}
-       item{Text(if(lang==Lang.RU)"Пройдено уроков: $done" else if(lang==Lang.EN)"Lessons completed: $done" else "已完成课程：$done",color=muted)}
-      }
-     }
+private enum class Lang { RU, EN, ZH }
+private enum class Tab { PATH, PRACTICE, AWARDS, PROFILE }
+private enum class Subject { MATH, PHYSICS }
+
+private val AxiomGreen = Color(0xFF58CC02)
+private val AxiomGreenDark = Color(0xFF3D9F00)
+private val AxiomBlue = Color(0xFF28A9E8)
+private val AxiomNavy = Color(0xFF172B4D)
+private val AxiomInk = Color(0xFF243247)
+private val AxiomMuted = Color(0xFF77859A)
+private val AxiomCanvas = Color(0xFFF4F7FB)
+private val AxiomLine = Color(0xFFE6ECF3)
+private val AxiomOrange = Color(0xFFFFA52E)
+
+private fun tr(lang: Lang, ru: String, en: String, zh: String): String =
+    when (lang) { Lang.RU -> ru; Lang.EN -> en; Lang.ZH -> zh }
+
+private data class Question(
+    val prompt: String,
+    val choices: List<String>,
+    val correct: Int,
+    val explanation: String
+)
+
+private fun questions(lang: Lang, subject: Subject): List<Question> {
+    return if (subject == Subject.MATH) listOf(
+        Question(
+            tr(lang, "Сколько будет 7 + 5?", "What is 7 + 5?", "7 + 5 等于多少？"),
+            listOf("10", "12", "13", "14"), 1,
+            tr(lang, "7 + 5 = 12. Можно прибавить 3 до 10, а затем ещё 2.", "7 + 5 = 12. Add 3 to reach 10, then add 2 more.", "7 + 5 = 12。先加 3 得到 10，再加 2。")
+        ),
+        Question(
+            tr(lang, "Чему равно 15 − 6?", "What is 15 − 6?", "15 − 6 等于多少？"),
+            listOf("7", "8", "9", "10"), 2,
+            tr(lang, "15 − 6 = 9. Проверка: 9 + 6 = 15.", "15 − 6 = 9. Check: 9 + 6 = 15.", "15 − 6 = 9。验算：9 + 6 = 15。")
+        ),
+        Question(
+            tr(lang, "Какое число больше?", "Which number is greater?", "哪个数更大？"),
+            listOf("8", "6", "5", "3"), 0,
+            tr(lang, "8 больше 6, 5 и 3.", "8 is greater than 6, 5 and 3.", "8 大于 6、5 和 3。")
+        )
+    ) else listOf(
+        Question(
+            tr(lang, "В каких единицах измеряют длину?", "Which unit measures length?", "长度用什么单位测量？"),
+            listOf("Килограмм", "Метр", "Секунда", "Литр"),
+            1,
+            tr(lang, "Длину измеряют в метрах (м). Килограмм — единица массы, секунда — времени.", "Length is measured in metres (m). Kilograms measure mass and seconds measure time.", "长度用米（m）测量。千克测质量，秒测时间。")
+        ),
+        Question(
+            tr(lang, "Что нужно знать, чтобы найти скорость?", "What do you need to calculate speed?", "计算速度需要知道什么？"),
+            listOf("Массу и объём", "Путь и время", "Температуру и массу", "Силу и площадь"),
+            1,
+            tr(lang, "Средняя скорость равна пути, делённому на время: v = s / t.", "Average speed equals distance divided by time: v = s / t.", "平均速度等于路程除以时间：v = s / t。")
+        ),
+        Question(
+            tr(lang, "Как называется сила, притягивающая тела к Земле?", "What force attracts objects toward Earth?", "使物体被地球吸引的力叫什么？"),
+            listOf("Сила трения", "Сила упругости", "Сила тяжести", "Сила Архимеда"),
+            2,
+            tr(lang, "Сила тяжести — сила, с которой Земля притягивает тела.", "Gravity is the force with which Earth attracts objects.", "重力是地球对物体的吸引力。")
+        )
+    )
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val scope = rememberCoroutineScope()
+            var language by remember { mutableStateOf(Lang.RU) }
+            var tab by remember { mutableStateOf(Tab.PATH) }
+            var xp by remember { mutableIntStateOf(0) }
+            var lessonsDone by remember { mutableIntStateOf(0) }
+            var hearts by remember { mutableIntStateOf(5) }
+            var selectedGrade by remember { mutableIntStateOf(1) }
+            var lessonActive by remember { mutableStateOf(false) }
+            var activeSubject by remember { mutableStateOf(Subject.MATH) }
+            var questionIndex by remember { mutableIntStateOf(0) }
+            var selectedAnswer by remember { mutableIntStateOf(-1) }
+            var answerChecked by remember { mutableStateOf(false) }
+
+            LaunchedEffect(Unit) {
+                applicationContext.axiomStore.data.collect { prefs ->
+                    xp = prefs[XP_KEY] ?: 0
+                    lessonsDone = prefs[DONE_KEY] ?: 0
+                }
+            }
+
+            val palette = lightColorScheme(
+                primary = AxiomGreen,
+                onPrimary = Color.White,
+                secondary = AxiomBlue,
+                background = AxiomCanvas,
+                surface = Color.White,
+                onSurface = AxiomInk
+            )
+
+            MaterialTheme(colorScheme = palette) {
+                Surface(Modifier.fillMaxSize(), color = AxiomCanvas) {
+                    if (lessonActive) {
+                        val lessonQuestions = questions(language, activeSubject)
+                        val currentQuestion = lessonQuestions[questionIndex.coerceIn(0, lessonQuestions.lastIndex)]
+                        LessonScreen(
+                            lang = language,
+                            subject = activeSubject,
+                            question = currentQuestion,
+                            index = questionIndex,
+                            total = lessonQuestions.size,
+                            selected = selectedAnswer,
+                            checked = answerChecked,
+                            hearts = hearts,
+                            onClose = {
+                                lessonActive = false
+                                selectedAnswer = -1
+                                answerChecked = false
+                                questionIndex = 0
+                            },
+                            onSelect = { selectedAnswer = it },
+                            onCheck = {
+                                answerChecked = true
+                                if (selectedAnswer != currentQuestion.correct) hearts = (hearts - 1).coerceAtLeast(0)
+                            },
+                            onRetry = {
+                                selectedAnswer = -1
+                                answerChecked = false
+                            },
+                            onNext = {
+                                scope.launch {
+                                    applicationContext.axiomStore.edit { prefs ->
+                                        prefs[XP_KEY] = (prefs[XP_KEY] ?: 0) + 10
+                                        if (questionIndex == lessonQuestions.lastIndex) {
+                                            prefs[DONE_KEY] = (prefs[DONE_KEY] ?: 0) + 1
+                                        }
+                                    }
+                                }
+                                if (questionIndex == lessonQuestions.lastIndex) {
+                                    lessonActive = false
+                                    tab = Tab.PATH
+                                    questionIndex = 0
+                                } else {
+                                    questionIndex += 1
+                                }
+                                selectedAnswer = -1
+                                answerChecked = false
+                            }
+                        )
+                    } else {
+                        Scaffold(
+                            containerColor = AxiomCanvas,
+                            bottomBar = {
+                                AxiomBottomBar(
+                                    lang = language,
+                                    selected = tab,
+                                    onSelect = { tab = it }
+                                )
+                            }
+                        ) { padding ->
+                            Column(
+                                Modifier.fillMaxSize().padding(padding)
+                            ) {
+                                AxiomTopBar(language = language, onLanguage = { language = it })
+                                when (tab) {
+                                    Tab.PATH -> PathScreen(
+                                        lang = language,
+                                        xp = xp,
+                                        done = lessonsDone,
+                                        grade = selectedGrade,
+                                        onGrade = { selectedGrade = it },
+                                        onStart = { subject ->
+                                            activeSubject = subject
+                                            questionIndex = 0
+                                            selectedAnswer = -1
+                                            answerChecked = false
+                                            lessonActive = true
+                                        }
+                                    )
+                                    Tab.PRACTICE -> PracticeScreen(
+                                        lang = language,
+                                        onStart = { subject ->
+                                            activeSubject = subject
+                                            questionIndex = 0
+                                            selectedAnswer = -1
+                                            answerChecked = false
+                                            lessonActive = true
+                                        }
+                                    )
+                                    Tab.AWARDS -> AwardsScreen(lang = language, xp = xp, done = lessonsDone)
+                                    Tab.PROFILE -> ProfileScreen(
+                                        lang = language,
+                                        xp = xp,
+                                        done = lessonsDone,
+                                        onLanguage = { language = it }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
-   }
-  }
- }
+}
+
+@Composable
+private fun AxiomTopBar(language: Lang, onLanguage: (Lang) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AxiomLogo(42)
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("AXIOM", color = AxiomNavy, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Text("MATH  •  PHYSICS", color = AxiomMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        }
+        Row(
+            Modifier.clip(CircleShape).background(AxiomCanvas).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            listOf(Lang.RU to "RU", Lang.EN to "EN", Lang.ZH to "中").forEach { (item, label) ->
+                Surface(
+                    shape = CircleShape,
+                    color = if (language == item) AxiomNavy else Color.Transparent,
+                    modifier = Modifier.clickable { onLanguage(item) }
+                ) {
+                    Text(
+                        label,
+                        Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                        color = if (language == item) Color.White else AxiomMuted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AxiomLogo(size: Int) {
+    Box(
+        Modifier.size(size.dp).background(
+            Brush.linearGradient(listOf(AxiomNavy, Color(0xFF315D85), Color(0xFF18BFA2))),
+            RoundedCornerShape((size * 0.28f).dp)
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("∑", color = Color.White, fontSize = (size * 0.58f).sp, fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+private fun AxiomBottomBar(lang: Lang, selected: Tab, onSelect: (Tab) -> Unit) {
+    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
+        NavigationBarItem(
+            selected = selected == Tab.PATH,
+            onClick = { onSelect(Tab.PATH) },
+            icon = { Icon(Icons.Filled.Route, null) },
+            label = { Text(tr(lang, "Путь", "Path", "学习路径")) }
+        )
+        NavigationBarItem(
+            selected = selected == Tab.PRACTICE,
+            onClick = { onSelect(Tab.PRACTICE) },
+            icon = { Icon(Icons.Filled.Bolt, null) },
+            label = { Text(tr(lang, "Практика", "Practice", "练习")) }
+        )
+        NavigationBarItem(
+            selected = selected == Tab.AWARDS,
+            onClick = { onSelect(Tab.AWARDS) },
+            icon = { Icon(Icons.Filled.EmojiEvents, null) },
+            label = { Text(tr(lang, "Награды", "Awards", "成就")) }
+        )
+        NavigationBarItem(
+            selected = selected == Tab.PROFILE,
+            onClick = { onSelect(Tab.PROFILE) },
+            icon = { Icon(Icons.Filled.Person, null) },
+            label = { Text(tr(lang, "Профиль", "Profile", "我的")) }
+        )
+    }
+}
+
+@Composable
+private fun PathScreen(
+    lang: Lang,
+    xp: Int,
+    done: Int,
+    grade: Int,
+    onGrade: (Int) -> Unit,
+    onStart: (Subject) -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
+    ) {
+        item {
+            Box(
+                Modifier.fillMaxWidth().background(
+                    Brush.linearGradient(listOf(AxiomNavy, Color(0xFF244C72), Color(0xFF167F83))),
+                    RoundedCornerShape(25.dp)
+                ).padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(tr(lang, "ТВОЯ УЧЕБНАЯ ВСЕЛЕННАЯ", "YOUR LEARNING UNIVERSE", "你的学习宇宙"), color = Color(0xFFB7F5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text(tr(lang, "Каждый шаг —
+новое открытие.", "Every step is
+a new discovery.", "每一步，
+都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(tr(lang, "Математика и физика — от азов до больших идей.", "Mathematics and physics, from basics to big ideas.", "从基础到前沿，探索数学与物理。"), color = Color(0xFFE4F2F4), fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        HeroStat("⚡", "$xp XP")
+                        HeroStat("🔥", tr(lang, "серия: 1 день", "1-day streak", "连续学习 1 天"))
+                    }
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard(tr(lang, "СЕРДЦА", "HEARTS", "爱心"), "❤️ 5", Modifier.weight(1f), AxiomOrange)
+                StatCard(tr(lang, "ОПЫТ", "EXPERIENCE", "经验"), "$xp", Modifier.weight(1f), AxiomBlue)
+                StatCard(tr(lang, "УРОКИ", "LESSONS", "课程"), "$done", Modifier.weight(1f), AxiomGreenDark)
+            }
+        }
+        item {
+            SectionTitle(
+                tr(lang, "Выбери свой уровень", "Choose your level", "选择你的学习阶段"),
+                tr(lang, "Школа • колледж • университет", "School • college • university", "学校 • 大学 • 高等教育")
+            )
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                (1..11).forEach { number ->
+                    FilterChip(
+                        selected = grade == number,
+                        onClick = { onGrade(number) },
+                        label = { Text(number.toString(), fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AxiomGreen,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                }
+                FilterChip(selected = grade == 12, onClick = { onGrade(12) }, label = { Text(tr(lang, "Колледж", "College", "学院")) })
+                FilterChip(selected = grade == 13, onClick = { onGrade(13) }, label = { Text(tr(lang, "ВУЗ", "University", "大学")) })
+                FilterChip(selected = grade == 14, onClick = { onGrade(14) }, label = { Text(tr(lang, "Олимп", "Olympiad", "竞赛")) })
+            }
+        }
+        item {
+            Text(
+                when (grade) {
+                    in 1..11 -> tr(lang, "$grade класс", "Grade $grade", "$grade 年级")
+                    12 -> tr(lang, "Колледж", "College", "学院")
+                    13 -> tr(lang, "Университет", "University", "大学")
+                    else -> tr(lang, "Олимпиадный уровень", "Olympiad track", "竞赛进阶")
+                },
+                color = AxiomInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                tr(lang, "Твой маршрут обучения", "Your learning path", "你的学习路线"),
+                color = AxiomMuted, fontSize = 12.sp
+            )
+        }
+        item {
+            SubjectLessonCard(
+                lang = lang,
+                subject = Subject.MATH,
+                progress = if (grade == 1) done else 0,
+                enabled = grade == 1,
+                title = tr(lang, "Математика", "Mathematics", "数学"),
+                description = tr(lang, "Числа, логика и первые открытия", "Numbers, logic and first discoveries", "数字、逻辑与第一次发现"),
+                badge = tr(lang, "РАЗДЕЛ 01", "UNIT 01", "单元 01"),
+                onClick = { onStart(Subject.MATH) }
+            )
+        }
+        item {
+            SubjectLessonCard(
+                lang = lang,
+                subject = Subject.PHYSICS,
+                progress = 0,
+                enabled = grade == 1,
+                title = tr(lang, "Физика", "Physics", "物理"),
+                description = tr(lang, "Движение, измерения и энергия", "Motion, measurement and energy", "运动、测量与能量"),
+                badge = tr(lang, "РАЗДЕЛ 01", "UNIT 01", "单元 01"),
+                onClick = { onStart(Subject.PHYSICS) }
+            )
+        }
+        item {
+            RoadmapNote(lang)
+        }
+    }
+}
+
+@Composable
+private fun HeroStat(icon: String, label: String) {
+    Surface(color = Color.White.copy(alpha = 0.13f), shape = CircleShape) {
+        Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, fontSize = 12.sp)
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String, modifier: Modifier, accent: Color) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, color = AxiomMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+            Text(value, color = accent, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, color = AxiomInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Text(subtitle, color = AxiomMuted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun SubjectLessonCard(
+    lang: Lang,
+    subject: Subject,
+    progress: Int,
+    enabled: Boolean,
+    title: String,
+    description: String,
+    badge: String,
+    onClick: () -> Unit
+) {
+    val tint = if (subject == Subject.MATH) AxiomGreen else AxiomBlue
+    Card(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White, disabledContainerColor = Color.White)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(50.dp).background(tint.copy(alpha = .13f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        if (subject == Subject.MATH) Icons.Filled.Calculate else Icons.Filled.Science,
+                        null, tint = tint, modifier = Modifier.size(27.dp)
+                    )
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(badge, color = tint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .9.sp)
+                    Text(title, color = AxiomInk, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(description, color = AxiomMuted, fontSize = 11.sp)
+                }
+                Icon(if (enabled) Icons.Filled.ChevronRight else Icons.Filled.Lock, null, tint = if (enabled) tint else AxiomMuted)
+            }
+            if (enabled) {
+                LinearProgressIndicator(
+                    progress = { (progress / 3f).coerceIn(0f, 1f) },
+                    Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                    color = tint,
+                    trackColor = AxiomCanvas
+                )
+                Text(
+                    tr(lang, "Продолжить обучение", "Continue learning", "继续学习"),
+                    color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                )
+            } else {
+                Text(
+                    tr(lang, "Этот уровень откроется в следующем учебном этапе.", "This level will unlock in a future learning release.", "此阶段将在后续课程更新中开放。"),
+                    color = AxiomMuted, fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoadmapNote(lang: Lang) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Filled.AutoAwesome, null, tint = AxiomBlue)
+            Spacer(Modifier.width(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr(lang, "Большая программа Axiom", "The Axiom curriculum", "Axiom 完整课程体系"), color = AxiomNavy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    tr(lang, "Маршрут рассчитан на 1–11 классы, колледж, университет и олимпиадную математику и физику. Сейчас доступен демонстрационный первый раздел; остальные темы будут добавляться последовательно.", "The roadmap covers grades 1–11, college, university and olympiad mathematics and physics. The first demo unit is playable now; further units will be added in stages.", "学习路线覆盖 1–11 年级、学院、大学以及数学和物理竞赛。目前可体验第一个示范单元，其余内容将逐步加入。"),
+                    color = AxiomNavy, fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PracticeScreen(lang: Lang, onStart: (Subject) -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
+    ) {
+        item {
+            SectionTitle(
+                tr(lang, "Тренировочная зона", "Practice arena", "练习空间"),
+                tr(lang, "Закрепляй знания короткими раундами", "Build confidence with quick rounds", "通过短练习巩固知识")
+            )
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = AxiomNavy),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(tr(lang, "ЕЖЕДНЕВНЫЙ ВЫЗОВ", "DAILY CHALLENGE", "每日挑战"), color = Color(0xFF9FE8D6), fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
+                    Text(tr(lang, "Три задачи.
+Один сильный мозг.", "Three questions.
+One stronger mind.", "三道题目，
+练就更强大脑。"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
+                    Text(tr(lang, "Выбери предмет и начни тренировку.", "Choose a subject and start a round.", "选择科目，开始练习。"), color = Color(0xFFD8E5F0), fontSize = 12.sp)
+                }
+            }
+        }
+        item {
+            SubjectLessonCard(lang, Subject.MATH, 0, true,
+                tr(lang, "Математика", "Mathematics", "数学"),
+                tr(lang, "Счёт и логические задачи", "Arithmetic and logic puzzles", "计算与逻辑题"),
+                tr(lang, "3 ЗАДАНИЯ", "3 QUESTIONS", "3 道题")
+            ) { onStart(Subject.MATH) }
+        }
+        item {
+            SubjectLessonCard(lang, Subject.PHYSICS, 0, true,
+                tr(lang, "Физика", "Physics", "物理"),
+                tr(lang, "Измерения и основы движения", "Measurement and motion basics", "测量与运动基础"),
+                tr(lang, "3 ЗАДАНИЯ", "3 QUESTIONS", "3 道题")
+            ) { onStart(Subject.PHYSICS) }
+        }
+        item {
+            Text(
+                tr(lang, "Каждый раунд состоит из трёх заданий с подсказкой-объяснением после ответа.", "Each round contains three questions with an explanation after every answer.", "每轮包含三道题，每次作答后都会显示讲解。"),
+                color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun AwardsScreen(lang: Lang, xp: Int, done: Int) {
+    val badges = listOf(
+        Triple("🌱", tr(lang, "Первый шаг", "First step", "迈出第一步"), done >= 1),
+        Triple("⚡", tr(lang, "Искра знаний", "Knowledge spark", "知识火花"), xp >= 20),
+        Triple("🧠", tr(lang, "Любознательный ум", "Curious mind", "好奇之心"), done >= 3),
+        Triple("🏅", tr(lang, "Постоянство", "Consistency", "坚持不懈"), done >= 5),
+        Triple("🔭", tr(lang, "Исследователь", "Explorer", "探索者"), done >= 10)
+    )
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            SectionTitle(
+                tr(lang, "Твои достижения", "Your achievements", "你的成就"),
+                tr(lang, "Каждый урок приближает к новой награде", "Every lesson brings a new reward closer", "每节课都让你离新成就更近")
+            )
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3DB)), shape = RoundedCornerShape(21.dp)) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🏆", fontSize = 34.sp)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("$xp XP", color = AxiomNavy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(tr(lang, "Накопленный опыт", "Total experience", "累计经验"), color = AxiomMuted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        items(badges.size) { index ->
+            val (emoji, name, unlocked) = badges[index]
+            Card(shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).background(if (unlocked) Color(0xFFFFF3DB) else AxiomCanvas, CircleShape), contentAlignment = Alignment.Center) {
+                        Text(if (unlocked) emoji else "🔒", fontSize = 22.sp)
+                    }
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name, color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(if (unlocked) tr(lang, "Получено", "Unlocked", "已解锁") else tr(lang, "Продолжай заниматься", "Keep learning to unlock", "继续学习即可解锁"), color = AxiomMuted, fontSize = 10.sp)
+                    }
+                    if (unlocked) Icon(Icons.Filled.CheckCircle, null, tint = AxiomGreen)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(lang: Lang, xp: Int, done: Int, onLanguage: (Lang) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(23.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AxiomLogo(70)
+                    Text(tr(lang, "Ученик Axiom", "Axiom learner", "Axiom 学习者"), color = AxiomInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(tr(lang, "Локальный профиль • без регистрации", "Local profile • no account required", "本地账户 • 无需注册"), color = AxiomMuted, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        ProfileMetric(tr(lang, "ОПЫТ", "XP", "经验"), xp.toString())
+                        ProfileMetric(tr(lang, "УРОКИ", "LESSONS", "课程"), done.toString())
+                        ProfileMetric(tr(lang, "УРОВЕНЬ", "LEVEL", "等级"), (1 + xp / 100).toString())
+                    }
+                }
+            }
+        }
+        item { SectionTitle(tr(lang, "Настройки", "Settings", "设置"), tr(lang, "Персонализируй обучение", "Make learning yours", "个性化学习体验")) }
+        item {
+            Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr(lang, "Язык приложения", "App language", "应用语言"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(Lang.RU to "Русский", Lang.EN to "English", Lang.ZH to "中文").forEach { (item, label) ->
+                            val active = item == lang
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { onLanguage(item) },
+                                shape = RoundedCornerShape(13.dp),
+                                color = if (active) AxiomGreen.copy(alpha = .12f) else AxiomCanvas,
+                                border = if (active) BorderStroke(1.dp, AxiomGreen) else null
+                            ) {
+                                Text(label, Modifier.padding(vertical = 11.dp), color = if (active) AxiomGreenDark else AxiomInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(tr(lang, "О приложении", "About Axiom", "关于 Axiom"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Axiom  •  0.2.0", color = AxiomMuted, fontSize = 11.sp)
+                    Text(tr(lang, "Математика и физика в игровом формате. Прогресс хранится на устройстве.", "Mathematics and physics in a playful format. Your progress is saved on this device.", "以游戏化方式学习数学与物理。学习进度保存在本设备上。"), color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileMetric(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(value, color = AxiomNavy, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        Text(label, color = AxiomMuted, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun LessonScreen(
+    lang: Lang,
+    subject: Subject,
+    question: Question,
+    index: Int,
+    total: Int,
+    selected: Int,
+    checked: Boolean,
+    hearts: Int,
+    onClose: () -> Unit,
+    onSelect: (Int) -> Unit,
+    onCheck: () -> Unit,
+    onRetry: () -> Unit,
+    onNext: () -> Unit
+) {
+    val correct = selected == question.correct
+    Column(
+        Modifier.fillMaxSize().background(AxiomCanvas).padding(horizontal = 20.dp, vertical = 15.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr(lang, "Закрыть", "Close", "关闭"), tint = AxiomMuted) }
+            LinearProgressIndicator(
+                progress = { (index + if (checked && correct) 1 else 0).toFloat() / total },
+                Modifier.weight(1f).height(9.dp).clip(CircleShape),
+                color = AxiomGreen,
+                trackColor = AxiomLine
+            )
+            Text("❤️ $hearts", Modifier.padding(start = 12.dp), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        }
+        Text(
+            tr(lang, if (subject == Subject.MATH) "МАТЕМАТИКА • УРОК 1" else "ФИЗИКА • УРОК 1",
+                if (subject == Subject.MATH) "MATH • LESSON 1" else "PHYSICS • LESSON 1",
+                if (subject == Subject.MATH) "数学 • 第 1 课" else "物理 • 第 1 课"),
+            color = if (subject == Subject.MATH) AxiomGreenDark else AxiomBlue,
+            fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, letterSpacing = 1.sp
+        )
+        Text(question.prompt, color = AxiomInk, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr(lang, "Выбери правильный ответ", "Choose the correct answer", "选择正确答案"), color = AxiomMuted, fontSize = 12.sp)
+        question.choices.forEachIndexed { choiceIndex, choice ->
+            val isSelected = selected == choiceIndex
+            val isCorrect = choiceIndex == question.correct
+            val fill = when {
+                checked && isCorrect -> Color(0xFFE8F8DD)
+                checked && isSelected && !isCorrect -> Color(0xFFFFE9E8)
+                isSelected -> Color(0xFFE8F4FF)
+                else -> Color.White
+            }
+            val stroke = when {
+                checked && isCorrect -> AxiomGreen
+                checked && isSelected -> Color(0xFFE45C55)
+                isSelected -> AxiomBlue
+                else -> AxiomLine
+            }
+            Card(
+                onClick = { if (!checked) onSelect(choiceIndex) },
+                enabled = !checked,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(17.dp),
+                border = BorderStroke(if (isSelected || checked && isCorrect) 2.dp else 1.dp, stroke),
+                colors = CardDefaults.cardColors(containerColor = fill, disabledContainerColor = fill)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(('A'.code + choiceIndex).toChar().toString(), color = AxiomMuted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Spacer(Modifier.width(15.dp))
+                    Text(choice, color = AxiomInk, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    if (checked && isCorrect) Icon(Icons.Filled.CheckCircle, null, tint = AxiomGreen)
+                }
+            }
+        }
+        if (checked) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = if (correct) Color(0xFFE8F8DD) else Color(0xFFFFF1DF)),
+                shape = RoundedCornerShape(17.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        if (correct) tr(lang, "Отлично! +10 XP", "Great job! +10 XP", "太棒了！+10 经验") else tr(lang, "Разберёмся вместе", "Let's work it out", "让我们一起理解"),
+                        color = if (correct) AxiomGreenDark else Color(0xFF9A641A),
+                        fontWeight = FontWeight.ExtraBold, fontSize = 13.sp
+                    )
+                    Text(question.explanation, color = AxiomInk, fontSize = 12.sp, lineHeight = 17.sp)
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Button(
+            onClick = when {
+                !checked -> onCheck
+                correct -> onNext
+                else -> onRetry
+            },
+            enabled = selected >= 0,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(17.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AxiomGreen, disabledContainerColor = Color(0xFFB9DDA1))
+        ) {
+            Text(
+                when {
+                    !checked -> tr(lang, "Проверить", "Check answer", "检查答案")
+                    correct -> if (index == total - 1) tr(lang, "Завершить урок", "Finish lesson", "完成课程") else tr(lang, "Дальше", "Continue", "继续")
+                    else -> tr(lang, "Попробовать ещё", "Try again", "再试一次")
+                },
+                fontWeight = FontWeight.ExtraBold, fontSize = 15.sp
+            )
+        }
+    }
 }
