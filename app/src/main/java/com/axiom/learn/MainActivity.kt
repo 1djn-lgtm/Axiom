@@ -916,6 +916,7 @@ private fun LessonScreen(
             color = if (subject == Subject.MATH) AxiomGreenDark else AxiomBlue,
             fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, letterSpacing = 1.sp
         )
+        Text(tr(lang, "Тема: ${question.topic} • сложность ${question.difficulty}/5", "Topic: ${question.topic} • difficulty ${question.difficulty}/5", "主题：${question.topic} • 难度 ${question.difficulty}/5"), color = AxiomMuted, fontSize = 10.sp)
         Text(question.prompt, color = AxiomInk, fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold)
         Text(tr(lang, "Выбери правильный ответ", "Choose the correct answer", "选择正确答案"), color = AxiomMuted, fontSize = 12.sp)
         question.choices.forEachIndexed { choiceIndex, choice ->
