@@ -2,6 +2,7 @@ package com.axiom.learn
 
 import android.content.Context
 import android.os.Bundle
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -100,6 +101,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val scope = rememberCoroutineScope()
+            val firebaseAuth = remember { createAxiomFirebaseAuth(applicationContext) }
             var language by remember { mutableStateOf(Lang.RU) }
             var tab by remember { mutableStateOf(Tab.PATH) }
             var xp by remember { mutableIntStateOf(0) }
@@ -108,6 +110,9 @@ class MainActivity : ComponentActivity() {
             var dailyDone by remember { mutableIntStateOf(0) }
             var guestId by remember { mutableStateOf("") }
             var showAccountInfo by remember { mutableStateOf(false) }
+            var accountEmail by remember { mutableStateOf("") }
+            var accountPassword by remember { mutableStateOf("") }
+            var accountMessage by remember { mutableStateOf("") }
             var hearts by remember { mutableIntStateOf(5) }
             var selectedGrade by remember { mutableIntStateOf(1) }
             var lessonActive by remember { mutableStateOf(false) }
@@ -117,6 +122,12 @@ class MainActivity : ComponentActivity() {
             var questionIndex by remember { mutableIntStateOf(0) }
             var selectedAnswer by remember { mutableIntStateOf(-1) }
             var answerChecked by remember { mutableStateOf(false) }
+
+            LaunchedEffect(firebaseAuth) {
+                if (firebaseAuth != null && firebaseAuth.currentUser == null) {
+                    firebaseAuth.signInAnonymously()
+                }
+            }
 
             LaunchedEffect(Unit) {
                 applicationContext.axiomStore.data.collect { prefs ->
@@ -199,6 +210,13 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
+                                    syncAxiomProfile(
+                                        firebaseAuth,
+                                        xp + 10,
+                                        lessonsDone + if (questionIndex == lessonQuestions.lastIndex) 1 else 0,
+                                        language.name,
+                                        streak
+                                    )
                                 }
                                 if (questionIndex == lessonQuestions.lastIndex) {
                                     lessonActive = false
@@ -286,8 +304,67 @@ class MainActivity : ComponentActivity() {
                     AlertDialog(
                         onDismissRequest = { showAccountInfo = false },
                         title = { Text(tr(language, "Аккаунт Axiom", "Axiom account", "Axiom 账户")) },
-                        text = { Text(tr(language, "Сейчас ты можешь заниматься как гость: прогресс и уникальный ID хранятся на устройстве. Для безопасного входа по почте и синхронизации между устройствами нужно подключить проект Firebase. Я не буду имитировать вход или отправлять пароль в никуда.", "You can learn as a guest: progress and your unique ID are saved on this device. Secure email sign-in and cross-device sync need a Firebase project. Axiom will not fake a login or send your password nowhere.", "你现在可以访客身份学习：进度和唯一 ID 保存在本设备。安全邮箱登录和跨设备同步需要配置 Firebase 项目。Axiom 不会伪造登录或随意发送密码。")) },
-                        confirmButton = { TextButton(onClick = { showAccountInfo = false }) { Text(tr(language, "Понятно", "Got it", "知道了")) } }
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(if (firebaseAuth == null) tr(language, "Гостевой режим работает. Для аккаунтов добавь настройки Firebase в секреты сборки по инструкции в репозитории.", "Guest mode works. To enable accounts, add Firebase settings to build secrets using the repository guide.", "访客模式正常运行。要启用账户，请按照仓库指南添加 Firebase 构建密钥。") else tr(language, "Привяжи гостевой профиль к почте. Firebase сохранит UID, а прогресс будет синхронизироваться в облако.", "Link your guest profile to an email. Firebase keeps the UID and syncs progress to the cloud.", "将访客档案绑定到邮箱。Firebase 将保留 UID 并同步云端进度。"))
+                                if (firebaseAuth != null) {
+                                    OutlinedTextField(value = accountEmail, onValueChange = { accountEmail = it }, label = { Text("Email") }, singleLine = true)
+                                    OutlinedTextField(value = accountPassword, onValueChange = { accountPassword = it }, label = { Text(tr(language, "Пароль (от 6 символов)", "Password (6+ characters)", "密码（至少 6 位）")) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                                }
+                                if (accountMessage.isNotBlank()) Text(accountMessage, color = AxiomBlue, fontSize = 12.sp)
+                            }
+                        },
+                        confirmButton = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                TextButton(
+                                    enabled = firebaseAuth != null && accountEmail.contains("@") && accountPassword.length >= 6,
+                                    onClick = {
+                                        val auth = firebaseAuth
+                                        if (auth != null) {
+                                            linkAxiomGuestToEmail(auth, accountEmail.trim(), accountPassword)
+                                                .addOnCompleteListener { result ->
+                                                    if (result.isSuccessful) {
+                                                        syncAxiomProfile(auth, xp, lessonsDone, language.name, streak)
+                                                        showAccountInfo = false
+                                                        accountPassword = ""
+                                                        accountMessage = ""
+                                                    } else accountMessage = result.exception?.localizedMessage ?: "Account creation failed"
+                                                }
+                                        }
+                                    }
+                                ) { Text(tr(language, "Создать", "Create", "创建")) }
+                                TextButton(
+                                    enabled = firebaseAuth != null && accountEmail.contains("@") && accountPassword.length >= 6,
+                                    onClick = {
+                                        val auth = firebaseAuth
+                                        if (auth != null) {
+                                            auth.signInWithEmailAndPassword(accountEmail.trim(), accountPassword)
+                                                .addOnCompleteListener { result ->
+                                                    if (result.isSuccessful) {
+                                                        val user = auth.currentUser
+                                                        if (user != null) {
+                                                            com.google.firebase.firestore.FirebaseFirestore.getInstance(auth.app)
+                                                                .collection("users").document(user.uid).get()
+                                                                .addOnSuccessListener { document ->
+                                                                    scope.launch {
+                                                                        applicationContext.axiomStore.edit { prefs ->
+                                                                            prefs[XP_KEY] = maxOf(prefs[XP_KEY] ?: 0, document.getLong("xp")?.toInt() ?: 0)
+                                                                            prefs[DONE_KEY] = maxOf(prefs[DONE_KEY] ?: 0, document.getLong("lessonsDone")?.toInt() ?: 0)
+                                                                            document.getString("language")?.let { prefs[LANG_KEY] = it }
+                                                                        }
+                                                                    }
+                                                                }
+                                                        }
+                                                        showAccountInfo = false
+                                                        accountPassword = ""
+                                                    } else accountMessage = result.exception?.localizedMessage ?: "Sign-in failed"
+                                                }
+                                        }
+                                    }
+                                ) { Text(tr(language, "Войти", "Sign in", "登录")) }
+                            }
+                        },
+                        dismissButton = { TextButton(onClick = { showAccountInfo = false }) { Text(tr(language, "Закрыть", "Close", "关闭")) } }
                     )
                 }
             }
