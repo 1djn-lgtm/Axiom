@@ -42,12 +42,26 @@ class LearningEngineTest {
     fun successfulRecallSchedulesLongerIntervalAndClearsOneLapse() {
         val question = QuestionBank.build(Lang.RU, Subject.MATH, 6).first()
         val missed = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
-        val recalled = LearningEngine.recordAnswer(missed, Subject.MATH, question, true, 2_000L)
+        val recalled = LearningEngine.recordAnswer(missed, Subject.MATH, question.copy(isReview = true), true, 2_000L)
         val memory = recalled.getValue(LearningEngine.skillKey(Subject.MATH, question))
 
         assertEquals(0, memory.misses)
         assertEquals(24 * 60, memory.intervalMinutes)
         assertTrue(memory.dueAtEpochMs > 2_000L)
+    }
+
+    @Test
+    fun immediateRetryDoesNotEraseMistakeFromReviewQueue() {
+        val question = QuestionBank.build(Lang.RU, Subject.PHYSICS, 9).first()
+        val missed = LearningEngine.recordAnswer(emptyMap(), Subject.PHYSICS, question, false, 1_000L)
+        val correctedImmediately = LearningEngine.recordAnswer(missed, Subject.PHYSICS, question, true, 2_000L)
+
+        assertEquals(1, LearningEngine.pendingReviewCount(correctedImmediately, Subject.PHYSICS))
+        assertEquals(1, LearningEngine.buildReviewSession(Lang.RU, Subject.PHYSICS, correctedImmediately).size)
+
+        val reviewCard = question.copy(isReview = true)
+        val mastered = LearningEngine.recordAnswer(correctedImmediately, Subject.PHYSICS, reviewCard, true, 3_000L)
+        assertEquals(0, LearningEngine.pendingReviewCount(mastered, Subject.PHYSICS))
     }
 
     @Test
