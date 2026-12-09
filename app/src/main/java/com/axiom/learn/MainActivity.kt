@@ -29,12 +29,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 private val Context.axiomStore by preferencesDataStore(name = "axiom_progress")
 private val XP_KEY = intPreferencesKey("xp")
 private val DONE_KEY = intPreferencesKey("lessons_done")
+private val STREAK_KEY = intPreferencesKey("streak")
+private val DAILY_DONE_KEY = intPreferencesKey("daily_done")
+private val DAILY_DATE_KEY = stringPreferencesKey("daily_date")
+private val LAST_STUDY_DAY_KEY = stringPreferencesKey("last_study_day")
+private val LANG_KEY = stringPreferencesKey("language")
+
+private fun dayStamp(offset: Int = 0): String {
+    val calendar = Calendar.getInstance()
+    calendar.add(Calendar.DAY_OF_YEAR, offset)
+    return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+}
 
 private enum class Lang { RU, EN, ZH }
 private enum class Tab { PATH, PRACTICE, AWARDS, PROFILE }
@@ -105,6 +120,8 @@ class MainActivity : ComponentActivity() {
             var tab by remember { mutableStateOf(Tab.PATH) }
             var xp by remember { mutableIntStateOf(0) }
             var lessonsDone by remember { mutableIntStateOf(0) }
+            var streak by remember { mutableIntStateOf(0) }
+            var dailyDone by remember { mutableIntStateOf(0) }
             var hearts by remember { mutableIntStateOf(5) }
             var selectedGrade by remember { mutableIntStateOf(1) }
             var lessonActive by remember { mutableStateOf(false) }
@@ -117,6 +134,15 @@ class MainActivity : ComponentActivity() {
                 applicationContext.axiomStore.data.collect { prefs ->
                     xp = prefs[XP_KEY] ?: 0
                     lessonsDone = prefs[DONE_KEY] ?: 0
+                    language = when (prefs[LANG_KEY]) {
+                        "EN" -> Lang.EN
+                        "ZH" -> Lang.ZH
+                        else -> Lang.RU
+                    }
+                    val today = dayStamp()
+                    val lastDay = prefs[LAST_STUDY_DAY_KEY]
+                    streak = if (lastDay == today || lastDay == dayStamp(-1)) prefs[STREAK_KEY] ?: 0 else 0
+                    dailyDone = if (prefs[DAILY_DATE_KEY] == today) prefs[DAILY_DONE_KEY] ?: 0 else 0
                 }
             }
 
@@ -164,6 +190,19 @@ class MainActivity : ComponentActivity() {
                                         prefs[XP_KEY] = (prefs[XP_KEY] ?: 0) + 10
                                         if (questionIndex == lessonQuestions.lastIndex) {
                                             prefs[DONE_KEY] = (prefs[DONE_KEY] ?: 0) + 1
+                                            val today = dayStamp()
+                                            if (prefs[DAILY_DATE_KEY] != today) {
+                                                prefs[DAILY_DATE_KEY] = today
+                                                prefs[DAILY_DONE_KEY] = 0
+                                            }
+                                            prefs[DAILY_DONE_KEY] = (prefs[DAILY_DONE_KEY] ?: 0) + 1
+                                            if (prefs[LAST_STUDY_DAY_KEY] != today) {
+                                                val nextStreak = if (prefs[LAST_STUDY_DAY_KEY] == dayStamp(-1)) {
+                                                    (prefs[STREAK_KEY] ?: 0) + 1
+                                                } else 1
+                                                prefs[STREAK_KEY] = nextStreak
+                                                prefs[LAST_STUDY_DAY_KEY] = today
+                                            }
                                         }
                                     }
                                 }
@@ -192,12 +231,19 @@ class MainActivity : ComponentActivity() {
                             Column(
                                 Modifier.fillMaxSize().padding(padding)
                             ) {
-                                AxiomTopBar(language = language, onLanguage = { language = it })
+                                AxiomTopBar(language = language, onLanguage = { newLanguage ->
+                                    language = newLanguage
+                                    scope.launch {
+                                        applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
+                                    }
+                                })
                                 when (tab) {
                                     Tab.PATH -> PathScreen(
                                         lang = language,
                                         xp = xp,
                                         done = lessonsDone,
+                                        streak = streak,
+                                        dailyDone = dailyDone,
                                         grade = selectedGrade,
                                         onGrade = { selectedGrade = it },
                                         onStart = { subject ->
@@ -223,7 +269,12 @@ class MainActivity : ComponentActivity() {
                                         lang = language,
                                         xp = xp,
                                         done = lessonsDone,
-                                        onLanguage = { language = it }
+                                        onLanguage = { newLanguage ->
+                                            language = newLanguage
+                                            scope.launch {
+                                                applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -331,10 +382,52 @@ private fun gradeOverview(lang: Lang, grade: Int): String = when (grade) {
 }
 
 @Composable
+private fun DailyGoalCard(lang: Lang, completed: Int) {
+    val target = 3
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF8FF)),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Bolt, null, tint = AxiomBlue)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tr(lang, "ЦЕЛЬ ДНЯ", "DAILY GOAL", "每日目标"),
+                    color = AxiomBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text("$completed / $target", color = AxiomNavy, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+            }
+            Text(
+                tr(lang, "Заверши 3 урока сегодня", "Complete 3 lessons today", "今天完成 3 节课程"),
+                color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 15.sp
+            )
+            LinearProgressIndicator(
+                progress = { (completed / target.toFloat()).coerceIn(0f, 1f) },
+                Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                color = AxiomBlue,
+                trackColor = Color(0xFFD4ECFA)
+            )
+            Text(
+                if (completed >= target) tr(lang, "Цель выполнена — ты молодец!", "Goal completed — fantastic work!", "目标完成，做得真棒！")
+                else tr(lang, "Небольшой шаг каждый день создаёт большой результат.", "Small steps every day add up to big progress.", "每天进步一点点，积累成大成果。"),
+                color = AxiomMuted, fontSize = 10.sp
+            )
+        }
+    }
+}
+
+@Composable
 private fun PathScreen(
     lang: Lang,
     xp: Int,
     done: Int,
+    streak: Int,
+    dailyDone: Int,
     grade: Int,
     onGrade: (Int) -> Unit,
     onStart: (Subject) -> Unit
@@ -360,10 +453,13 @@ a new discovery.", "每一步，
                     Text(tr(lang, "Математика и физика — от азов до больших идей.", "Mathematics and physics, from basics to big ideas.", "从基础到前沿，探索数学与物理。"), color = Color(0xFFE4F2F4), fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         HeroStat("⚡", "$xp XP")
-                        HeroStat("🔥", tr(lang, "серия: 1 день", "1-day streak", "连续学习 1 天"))
+                        HeroStat("🔥", tr(lang, "серия: $streak дн.", "$streak-day streak", "连续 $streak 天"))
                     }
                 }
             }
+        }
+        item {
+            DailyGoalCard(lang = lang, completed = dailyDone)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
