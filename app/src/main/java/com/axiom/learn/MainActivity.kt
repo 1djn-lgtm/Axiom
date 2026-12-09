@@ -50,6 +50,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 private val Context.axiomStore by preferencesDataStore(name = "axiom_progress")
 private val XP_KEY = intPreferencesKey("xp")
@@ -213,12 +214,13 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
+                                    val latestProgress = applicationContext.axiomStore.data.first()
                                     syncAxiomProfile(
                                         firebaseAuth,
-                                        xp + 10,
-                                        lessonsDone + if (questionIndex == lessonQuestions.lastIndex) 1 else 0,
-                                        language.name,
-                                        streak
+                                        latestProgress[XP_KEY] ?: 0,
+                                        latestProgress[DONE_KEY] ?: 0,
+                                        latestProgress[LANG_KEY] ?: language.name,
+                                        latestProgress[STREAK_KEY] ?: streak
                                     )
                                 }
                                 if (questionIndex == lessonQuestions.lastIndex) {
