@@ -717,6 +717,27 @@ private fun PathScreen(
                 tr(lang, "Твой маршрут обучения", "Your learning path", "你的学习路线"),
                 color = AxiomMuted, fontSize = 12.sp
             )
+            Text(
+                when {
+                    grade in 1..4 -> tr(lang, "ФГОС • начальное общее образование (НОО)", "Russian FGOS • primary general education", "俄罗斯联邦标准 • 小学阶段")
+                    grade in 5..9 -> tr(lang, "ФГОС • основное общее образование (ООО)", "Russian FGOS • basic general education", "俄罗斯联邦标准 • 基础教育阶段")
+                    grade in 10..11 -> tr(lang, "ФГОС • среднее общее образование (СОО)", "Russian FGOS • secondary general education", "俄罗斯联邦标准 • 中学阶段")
+                    grade == 12 -> tr(lang, "Российское СПО • фундаментальная подготовка", "Russian vocational college pathway", "俄罗斯职业教育基础课程")
+                    grade == 13 -> tr(lang, "Университетская подготовка", "University pathway", "大学课程")
+                    else -> tr(lang, "Олимпиадная подготовка", "Olympiad pathway", "竞赛课程")
+                },
+                color = AxiomBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold
+            )
+            if (grade == 9 || grade == 10 || grade == 11) {
+                Text(
+                    when (grade) {
+                        9 -> tr(lang, "Экзаменационный маршрут: ОГЭ • 2027", "Exam pathway: OGE • 2027", "考试路线：OGE • 2027")
+                        10 -> tr(lang, "Экзаменационный маршрут: подготовка к ЕГЭ", "Exam pathway: EGE preparation", "考试路线：EGE 备考")
+                        else -> tr(lang, "ЕГЭ • 2027: базовая / профильная математика и физика", "EGE • 2027: basic / advanced mathematics and physics", "EGE • 2027：基础 / 高级数学与物理")
+                    },
+                    color = AxiomMuted, fontSize = 10.sp
+                )
+            }
         }
         item {
             Card(
