@@ -20,7 +20,7 @@
 Only the introductory sample units are currently playable. The complete year-by-year school curriculum, college and university content, adaptive review, optional accounts/cloud sync, social leagues and desktop client remain planned development work.
 
 ## Build
-Open in Android Studio with Android SDK 35 and JDK 17. The CI workflow uses Gradle 8.11.1 and runs `gradle :app:assembleDebug`. A successful workflow uploads `app-debug.apk` as an artifact named `axiom-debug-apk`.
+Open in Android Studio with Android SDK 35 and JDK 17. The CI workflow uses Gradle 8.11.1 and runs `gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`. A successful workflow uploads `app-debug.apk` as an artifact named `axiom-debug-apk`.
 
 ## Architecture
 Kotlin + Jetpack Compose. Astra Engine integration is deferred until its Android native build and JNI bridge can be independently validated. The Android app does not depend on unverified engine capabilities.
