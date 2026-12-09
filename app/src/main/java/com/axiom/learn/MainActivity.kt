@@ -227,6 +227,12 @@ class MainActivity : ComponentActivity() {
                         prefs[DAILY_GOAL_KEY] = updated.dailyGoal
                     }
                 }
+                applicationContext.getSharedPreferences("axiom_reminder", Context.MODE_PRIVATE).edit()
+                    .putBoolean("enabled", updated.dailyReminderEnabled)
+                    .putInt("hour", updated.reminderHour)
+                    .putInt("minute", updated.reminderMinute)
+                    .putString("language", language.name)
+                    .apply()
                 if (updated.dailyReminderEnabled) {
                     AxiomReminderScheduler.schedule(
                         applicationContext, updated.reminderHour, updated.reminderMinute, language.name
@@ -330,6 +336,7 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (appSettings.dailyReminderEnabled) {
                         appSettings = appSettings.copy(dailyReminderEnabled = false)
+                        applicationContext.getSharedPreferences("axiom_reminder", Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
                         scope.launch { applicationContext.axiomStore.edit { it[DAILY_REMINDER_KEY] = false } }
                     }
                     val today = dayStamp()
@@ -476,6 +483,8 @@ class MainActivity : ComponentActivity() {
                                         applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
                                     }
                                     if (appSettings.dailyReminderEnabled) {
+                                        applicationContext.getSharedPreferences("axiom_reminder", Context.MODE_PRIVATE)
+                                            .edit().putString("language", newLanguage.name).apply()
                                         AxiomReminderScheduler.schedule(applicationContext, appSettings.reminderHour, appSettings.reminderMinute, newLanguage.name)
                                     }
                                 })
