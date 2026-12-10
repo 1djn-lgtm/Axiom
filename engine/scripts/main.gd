@@ -19,6 +19,9 @@ var status_label: Label
 var xp_value_label: Label
 var lessons_value_label: Label
 var progress_bar: ProgressBar
+var progress_value_label: Label
+var hero_xp_label: Label
+var hero_streak_label: Label
 var xp := 0
 var completed := 0
 var active_subject := "Mathematics"
@@ -37,6 +40,7 @@ var active_review_only := false
 var avatar_is_rina := false
 var profile_name := ""
 var streak := 0
+var last_study_day := ""
 var language_code := "RU"
 var animations_enabled := true
 var cloud_client: Node
@@ -299,6 +303,14 @@ func _build_ui() -> void:
     progress_button.pressed.connect(func(): _show_section("progress"))
     hero_actions.add_child(progress_button)
 
+    var hero_metrics := HBoxContainer.new()
+    hero_metrics.add_theme_constant_override("separation", 13)
+    hero_copy.add_child(hero_metrics)
+    hero_xp_label = _popup_label("⚡  %d XP" % xp, GOLD, 12)
+    hero_streak_label = _popup_label("🔥  Серия: %d" % streak, GOLD, 12)
+    hero_metrics.add_child(hero_xp_label)
+    hero_metrics.add_child(hero_streak_label)
+
     var hero_characters := HBoxContainer.new()
     hero_characters.custom_minimum_size = Vector2(420, 270)
     hero_characters.add_theme_constant_override("separation", -8)
@@ -334,6 +346,7 @@ func _build_ui() -> void:
 
     var progress_value := Label.new()
     progress_value.text = str(completed)
+    progress_value_label = progress_value
     progress_value.add_theme_color_override("font_color", Color.WHITE)
     progress_value.add_theme_font_size_override("font_size", 38)
     progress_copy.add_child(progress_value)
@@ -625,6 +638,7 @@ func _account_sign_in(email: String, password: String, message: Label) -> void:
         xp = 0
         completed = 0
         streak = 0
+        last_study_day = ""
         skill_memory = {}
         profile_name = ""
         avatar_is_rina = false
@@ -1047,6 +1061,7 @@ func _next_question() -> void:
     question_index += 1
     if question_index >= active_questions.size():
         completed += 1
+        _record_study_day()
         _save_progress()
         _refresh_stats()
         status_label.text = "Раунд завершён · %d / %d верно · +%d XP" % [correct_answers, active_questions.size(), correct_answers * 10]
@@ -1062,6 +1077,12 @@ func _refresh_stats() -> void:
         lessons_value_label.text = str(completed)
     if is_instance_valid(progress_bar):
         progress_bar.value = min(completed, 10)
+    if is_instance_valid(progress_value_label):
+        progress_value_label.text = str(completed)
+    if is_instance_valid(hero_xp_label):
+        hero_xp_label.text = "⚡  %d XP" % xp
+    if is_instance_valid(hero_streak_label):
+        hero_streak_label.text = "🔥  Серия: %d" % streak
     if is_instance_valid(math_review_button):
         var math_count := LearningEngine.pending_count(skill_memory, "Mathematics")
         math_review_button.text = "∑  Повторить математику (%d)" % math_count
@@ -1082,6 +1103,7 @@ func _load_progress() -> void:
         xp = int(config.get_value("progress", "xp", 0))
         completed = int(config.get_value("progress", "completed", 0))
         streak = int(config.get_value("progress", "streak", 0))
+        last_study_day = str(config.get_value("progress", "last_study_day", ""))
         skill_memory = config.get_value("learning", "skills", {})
         profile_name = str(config.get_value("profile", "display_name", ""))
         avatar_is_rina = str(config.get_value("profile", "avatar_id", "alex")) == "rina"
@@ -1094,6 +1116,7 @@ func _load_guest_progress() -> void:
         xp = int(config.get_value("progress", "xp", 0))
         completed = int(config.get_value("progress", "completed", 0))
         streak = int(config.get_value("progress", "streak", 0))
+        last_study_day = str(config.get_value("progress", "last_study_day", ""))
         skill_memory = config.get_value("learning", "skills", {})
         profile_name = str(config.get_value("profile", "display_name", ""))
         avatar_is_rina = str(config.get_value("profile", "avatar_id", "alex")) == "rina"
@@ -1101,17 +1124,44 @@ func _load_guest_progress() -> void:
         xp = 0
         completed = 0
         streak = 0
+        last_study_day = ""
         skill_memory = {}
         profile_name = ""
         avatar_is_rina = false
     _refresh_stats()
     _refresh_profile_header()
 
+func _midday_timestamp(date_key: String) -> int:
+    var parts := date_key.split("-")
+    if parts.size() != 3:
+        return 0
+    var date_value := {
+        "year": int(parts[0]),
+        "month": int(parts[1]),
+        "day": int(parts[2]),
+        "hour": 12,
+        "minute": 0,
+        "second": 0
+    }
+    return int(Time.get_unix_time_from_datetime_dict(date_value))
+
+func _record_study_day() -> void:
+    var today := Time.get_date_string_from_system()
+    if last_study_day == today:
+        return
+    var elapsed := _midday_timestamp(today) - _midday_timestamp(last_study_day)
+    if not last_study_day.is_empty() and elapsed == 86400:
+        streak += 1
+    else:
+        streak = 1
+    last_study_day = today
+
 func _save_progress() -> void:
     var config := ConfigFile.new()
     config.set_value("progress", "xp", xp)
     config.set_value("progress", "completed", completed)
     config.set_value("progress", "streak", streak)
+    config.set_value("progress", "last_study_day", last_study_day)
     config.set_value("learning", "skills", skill_memory)
     config.set_value("profile", "display_name", profile_name)
     config.set_value("profile", "avatar_id", "rina" if avatar_is_rina else "alex")
