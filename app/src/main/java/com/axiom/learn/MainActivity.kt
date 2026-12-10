@@ -90,6 +90,8 @@ private val DAILY_REMINDER_KEY = booleanPreferencesKey("daily_reminder")
 private val REMINDER_HOUR_KEY = intPreferencesKey("reminder_hour")
 private val REMINDER_MINUTE_KEY = intPreferencesKey("reminder_minute")
 private val DAILY_GOAL_KEY = intPreferencesKey("daily_goal")
+private val PROFILE_NAME_KEY = stringPreferencesKey("profile_name")
+private val AVATAR_KEY = stringPreferencesKey("profile_avatar")
 
 private fun dayStamp(offset: Int = 0): String {
     val calendar = Calendar.getInstance()
@@ -191,6 +193,8 @@ class MainActivity : ComponentActivity() {
             var streak by remember { mutableIntStateOf(0) }
             var dailyDone by remember { mutableIntStateOf(0) }
             var guestId by remember { mutableStateOf("") }
+            var profileName by remember { mutableStateOf("") }
+            var avatarId by remember { mutableStateOf("finn") }
             var showAccountInfo by remember { mutableStateOf(false) }
             var showLessonComplete by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
@@ -239,6 +243,38 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     AxiomReminderScheduler.cancel(applicationContext)
+                }
+            }
+
+            var profileNameSyncJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+            fun updateProfileName(rawValue: String) {
+                val safeName = rawValue.replace("\\n", "").take(24)
+                profileName = safeName
+                scope.launch {
+                    applicationContext.axiomStore.edit { prefs -> prefs[PROFILE_NAME_KEY] = safeName }
+                }
+                profileNameSyncJob?.cancel()
+                profileNameSyncJob = scope.launch {
+                    kotlinx.coroutines.delay(750)
+                    val latest = applicationContext.axiomStore.data.first()
+                    syncAxiomProfile(
+                        firebaseAuth,
+                        latest[XP_KEY] ?: 0,
+                        latest[DONE_KEY] ?: 0,
+                        latest[LANG_KEY] ?: language.name,
+                        latest[STREAK_KEY] ?: streak,
+                        latest[SKILL_STATE_KEY] ?: "",
+                        safeName
+                    )
+                }
+            }
+
+            fun updateAvatar(id: String) {
+                val safeId = if (id in setOf("finn", "nova", "orbit")) id else "finn"
+                avatarId = safeId
+                scope.launch {
+                    applicationContext.axiomStore.edit { prefs -> prefs[AVATAR_KEY] = safeId }
                 }
             }
 
@@ -322,6 +358,8 @@ class MainActivity : ComponentActivity() {
                     AxiomPaletteState.setDark(appSettings.darkTheme)
                     AxiomAnimationsEnabled = appSettings.animationsEnabled
                     guestId = prefs[GUEST_ID_KEY] ?: ""
+                    profileName = prefs[PROFILE_NAME_KEY].orEmpty()
+                    avatarId = prefs[AVATAR_KEY]?.takeIf { it in setOf("finn", "nova", "orbit") } ?: "finn"
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
                         "EN" -> Lang.EN
@@ -448,7 +486,8 @@ class MainActivity : ComponentActivity() {
                                         latestProgress[DONE_KEY] ?: 0,
                                         latestProgress[LANG_KEY] ?: language.name,
                                         latestProgress[STREAK_KEY] ?: streak,
-                                        latestProgress[SKILL_STATE_KEY] ?: LearningEngine.serialize(engineState)
+                                        latestProgress[SKILL_STATE_KEY] ?: LearningEngine.serialize(engineState),
+                                        profileName
                                     )
                                 }
                                 if (questionIndex == lessonQuestions.lastIndex) {
@@ -518,6 +557,10 @@ class MainActivity : ComponentActivity() {
                                         SettingsScreen(
                                             lang = language,
                                             settings = appSettings,
+                                            displayName = profileName,
+                                            avatarId = avatarId,
+                                            onDisplayNameChange = ::updateProfileName,
+                                            onAvatarChange = ::updateAvatar,
                                             accountLabel = firebaseAuth?.currentUser?.email
                                                 ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
                                             onBack = { showSettings = false },
@@ -553,6 +596,8 @@ class MainActivity : ComponentActivity() {
                                         ProfileScreen(
                                             lang = language,
                                             guestId = guestId,
+                                            displayName = profileName,
+                                            avatarId = avatarId,
                                             accountLabel = firebaseAuth?.currentUser?.email
                                                 ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
                                             onAccountInfo = { showAccountInfo = true },
@@ -576,7 +621,18 @@ class MainActivity : ComponentActivity() {
                 if (showLessonComplete) {
                     AlertDialog(
                         onDismissRequest = { showLessonComplete = false },
-                        icon = { AxiomMascot(Modifier.size(104.dp), owl = false) },
+                        icon = {
+                            Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
+                                AxiomConfetti(Modifier.fillMaxSize(), animationsEnabled = appSettings.animationsEnabled)
+                                AxiomMascot(
+                                    Modifier.size(112.dp),
+                                    owl = avatarId == "nova",
+                                    orbit = avatarId == "orbit",
+                                    mood = AxiomMascotMood.CELEBRATE,
+                                    animationsEnabled = appSettings.animationsEnabled
+                                )
+                            }
+                        },
                         title = { Text(tr(language, "Урок пройден!", "Lesson complete!", "课程完成！")) },
                         text = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
