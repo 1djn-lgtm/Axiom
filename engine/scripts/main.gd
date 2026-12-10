@@ -47,7 +47,8 @@ var cloud_client: Node
 var profile_avatar_button: TextureButton
 var profile_name_label: Label
 var education_summary_label: Label
-var education_summary_label: Label
+var hero_character_nodes: Array[Control] = []
+var hero_character_tweens: Array[Tween] = []
 var education_country := "RU"
 var institution_type := "SCHOOL"
 var institution_name := ""
@@ -336,10 +337,9 @@ func _build_ui() -> void:
         character.clip_contents = true
         hero_characters.add_child(character)
         character.pivot_offset = Vector2(105, 135)
-        if animations_enabled:
-            var character_tween := create_tween().set_loops()
-            character_tween.tween_property(character, "scale", Vector2(1.025, 1.025), 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-            character_tween.tween_property(character, "scale", Vector2.ONE, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        hero_character_nodes.append(character)
+
+    _start_character_animations()
 
     var progress_panel := PanelContainer.new()
     progress_panel.custom_minimum_size = Vector2(205, 0)
@@ -469,6 +469,27 @@ func _build_ui() -> void:
     _animate_in(quick_row, 0.14)
     _animate_in(courses_panel, 0.20)
     _animate_in(side_panel, 0.25)
+
+func _stop_character_animations() -> void:
+    for tween in hero_character_tweens:
+        if is_instance_valid(tween):
+            tween.kill()
+    hero_character_tweens.clear()
+    for character in hero_character_nodes:
+        if is_instance_valid(character):
+            character.scale = Vector2.ONE
+
+func _start_character_animations() -> void:
+    _stop_character_animations()
+    if not animations_enabled:
+        return
+    for character in hero_character_nodes:
+        if not is_instance_valid(character):
+            continue
+        var tween := create_tween().set_loops()
+        tween.tween_property(character, "scale", Vector2(1.025, 1.025), 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        tween.tween_property(character, "scale", Vector2.ONE, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        hero_character_tweens.append(tween)
 
 func _animate_in(control: Control, delay: float = 0.0) -> void:
     if not animations_enabled:
@@ -1104,6 +1125,10 @@ func _show_settings_popup() -> void:
     motion.add_theme_color_override("font_color", Color.WHITE)
     motion.toggled.connect(func(enabled: bool):
         animations_enabled = enabled
+        if enabled:
+            _start_character_animations()
+        else:
+            _stop_character_animations()
         _save_progress()
         status_label.text = "Анимации включены." if enabled else "Анимации отключены."
     )
