@@ -47,6 +47,7 @@ var cloud_client: Node
 var profile_avatar_button: TextureButton
 var profile_name_label: Label
 var education_summary_label: Label
+var education_summary_label: Label
 var education_country := "RU"
 var institution_type := "SCHOOL"
 var institution_name := ""
@@ -233,11 +234,11 @@ func _build_ui() -> void:
     profile_name_label.add_theme_color_override("font_color", Color.WHITE)
     profile_name_label.add_theme_font_size_override("font_size", 13)
     profile_copy.add_child(profile_name_label)
-    var profile_role := Label.new()
-    profile_role.text = "Ученик"
-    profile_role.add_theme_color_override("font_color", MUTED)
-    profile_role.add_theme_font_size_override("font_size", 10)
-    profile_copy.add_child(profile_role)
+    education_summary_label = Label.new()
+    education_summary_label.text = "Ученик"
+    education_summary_label.add_theme_color_override("font_color", MUTED)
+    education_summary_label.add_theme_font_size_override("font_size", 10)
+    profile_copy.add_child(education_summary_label)
 
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -481,6 +482,220 @@ func _animate_in(control: Control, delay: float = 0.0) -> void:
     tween.set_parallel(true)
     tween.tween_property(control, "modulate", Color.WHITE, 0.28)
     tween.tween_property(control, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _education_summary() -> String:
+    if institution_type == "COLLEGE":
+        return "Колледж · курс %d" % class_level
+    if institution_type == "UNIVERSITY":
+        return "Университет · курс %d" % class_level
+    var country := "Россия" if education_country == "RU" else ("Румыния" if education_country == "RO" else "International")
+    return "%s · класс %d" % [country, class_level]
+
+func _education_bank_level() -> int:
+    if institution_type == "COLLEGE":
+        return 12
+    if institution_type == "UNIVERSITY":
+        return 13
+    if education_country == "RO" and class_level == 0:
+        return 1
+    if education_country == "RO" and class_level == 12:
+        return 11
+    return clampi(class_level, 1, 11)
+
+func _education_profile_payload() -> Dictionary:
+    return {
+        "educationCountry": education_country,
+        "institutionType": institution_type,
+        "institutionName": institution_name,
+        "classLevel": class_level,
+        "studyProgram": study_program,
+        "studyLanguage": study_language,
+        "examGoal": exam_goal
+    }
+
+func _populate_education_levels(
+    level_picker: OptionButton,
+    country: String,
+    kind: String,
+    selected_level: int
+) -> int:
+    level_picker.clear()
+    var values: Array[int] = []
+    if kind == "COLLEGE":
+        for value in range(1, 4 if country == "RO" else 5):
+            values.append(value)
+    elif kind == "UNIVERSITY":
+        for value in range(1, 7):
+            values.append(value)
+    elif kind == "LYCEUM":
+        for value in range(5, 13 if country == "RO" else 12):
+            values.append(value)
+    elif kind == "SCHOOL":
+        if country == "RO":
+            for value in range(0, 13):
+                values.append(value)
+        elif country == "RU":
+            for value in range(1, 12):
+                values.append(value)
+        else:
+            for value in range(1, 13):
+                values.append(value)
+    else:
+        for value in range(1, 13):
+            values.append(value)
+    for value in values:
+        var label := "Подготовительный класс" if country == "RO" and value == 0 else "Класс %d" % value
+        if kind == "COLLEGE" or kind == "UNIVERSITY":
+            label = "Курс %d" % value
+        level_picker.add_item(label, value)
+    var selected_index := level_picker.get_item_index(selected_level)
+    if selected_index < 0:
+        selected_index = 0
+    level_picker.select(selected_index)
+    return level_picker.get_selected_id()
+
+func _show_education_popup() -> void:
+    var ui := _make_popup("Учебный профиль", 660, 700)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label("Настрой профиль школы, колледжа, университета или индивидуального обучения. Это влияет на уровень и подбор заданий.", MUTED, 11))
+
+    var country_picker := OptionButton.new()
+    country_picker.add_item("Россия", 0)
+    country_picker.add_item("Румыния", 1)
+    country_picker.add_item("Другая страна / international", 2)
+    country_picker.select(0 if education_country == "RU" else (1 if education_country == "RO" else 2))
+    box.add_child(_popup_label("Страна / система образования", PURPLE_LIGHT, 10))
+    box.add_child(country_picker)
+
+    var type_picker := OptionButton.new()
+    var institution_options := [
+        ["SCHOOL", "Школа"],
+        ["LYCEUM", "Гимназия / лицей"],
+        ["COLLEGE", "Колледж / профессиональное"],
+        ["UNIVERSITY", "Университет / ВУЗ"],
+        ["TUTORING", "Репетиторский центр / курсы"],
+        ["HOME", "Домашнее / самостоятельное обучение"]
+    ]
+    for item in institution_options:
+        type_picker.add_item(item[1], type_picker.item_count)
+    for index in range(institution_options.size()):
+        if institution_options[index][0] == institution_type:
+            type_picker.select(index)
+    box.add_child(_popup_label("Тип учебного заведения", PURPLE_LIGHT, 10))
+    box.add_child(type_picker)
+
+    var level_picker := OptionButton.new()
+    box.add_child(_popup_label("Класс / курс", PURPLE_LIGHT, 10))
+    box.add_child(level_picker)
+    var current_country := education_country
+    var current_type := institution_type
+    var current_level := _populate_education_levels(level_picker, current_country, current_type, class_level)
+
+    country_picker.item_selected.connect(func(index: int):
+        current_country = ["RU", "RO", "INTL"][index]
+        current_level = _populate_education_levels(level_picker, current_country, current_type, current_level)
+    )
+    type_picker.item_selected.connect(func(index: int):
+        current_type = institution_options[index][0]
+        current_level = _populate_education_levels(level_picker, current_country, current_type, 1)
+    )
+    level_picker.item_selected.connect(func(index: int):
+        current_level = level_picker.get_item_id(index)
+    )
+
+    box.add_child(_popup_label("Название учебного заведения (необязательно)", PURPLE_LIGHT, 10))
+    var name_input := LineEdit.new()
+    name_input.placeholder_text = "Например, школа № 15 или Universitatea..."
+    name_input.text = institution_name
+    name_input.max_length = 100
+    box.add_child(name_input)
+
+    box.add_child(_popup_label("Направление обучения", PURPLE_LIGHT, 10))
+    var program_picker := OptionButton.new()
+    var programs := [
+        ["GENERAL", "Общее"],
+        ["SCIENCE", "Естественные науки"],
+        ["TECH", "Техническое / IT"],
+        ["HUMANITIES", "Гуманитарное"],
+        ["ECONOMICS", "Экономика"],
+        ["ARTS", "Искусство"],
+        ["VOCATIONAL", "Профессиональное"]
+    ]
+    for item in programs:
+        program_picker.add_item(item[1])
+    for index in range(programs.size()):
+        if programs[index][0] == study_program:
+            program_picker.select(index)
+    box.add_child(program_picker)
+
+    box.add_child(_popup_label("Язык обучения", PURPLE_LIGHT, 10))
+    var language_picker := OptionButton.new()
+    var languages := [["RU", "Русский"], ["RO", "Română"], ["EN", "English"], ["OTHER", "Другой"]]
+    for item in languages:
+        language_picker.add_item(item[1])
+    for index in range(languages.size()):
+        if languages[index][0] == study_language:
+            language_picker.select(index)
+    box.add_child(language_picker)
+
+    box.add_child(_popup_label("Учебная цель", PURPLE_LIGHT, 10))
+    var goal_picker := OptionButton.new()
+    var goals := [
+        ["NONE", "Без экзамена"],
+        ["SCHOOL", "Школьная программа"],
+        ["OGE_EGE", "ОГЭ / ЕГЭ"],
+        ["BAC", "Bacalaureat"],
+        ["IB", "IB"],
+        ["OLYMPIAD", "Олимпиада"],
+        ["UNIVERSITY", "Поступление в ВУЗ"]
+    ]
+    for item in goals:
+        goal_picker.add_item(item[1])
+    for index in range(goals.size()):
+        if goals[index][0] == exam_goal:
+            goal_picker.select(index)
+    box.add_child(goal_picker)
+
+    var save_button := _action_button("Сохранить учебный профиль", PURPLE)
+    save_button.pressed.connect(func():
+        education_country = current_country
+        institution_type = current_type
+        class_level = current_level
+        institution_name = name_input.text.strip_edges().substr(0, 100)
+        study_program = programs[program_picker.selected][0]
+        study_language = languages[language_picker.selected][0]
+        exam_goal = goals[goal_picker.selected][0]
+        _save_progress()
+        if cloud_client.is_authenticated():
+            var saved: Dictionary = await _sync_cloud_profile()
+            if not saved.ok:
+                status_label.text = "Профиль сохранён локально, но облако недоступно."
+                return
+        status_label.text = "Учебный профиль сохранён · " + _education_summary()
+        ui.popup.hide()
+    )
+    box.add_child(save_button)
+
+func _show_homework_popup() -> void:
+    var ui := _make_popup("Домашнее задание", 560, 340)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label(
+        "Axiom подготовит 10 практических задач по выбранному уровню и сохранит ошибки для повторения. Сейчас доступны математика и физика.",
+        MUTED,
+        12
+    ))
+    var math := _action_button("∑  Домашнее задание по математике", PURPLE)
+    math.pressed.connect(func():
+        ui.popup.hide()
+        _start_lesson("Mathematics", false, true)
+    )
+    box.add_child(math)
+    var physics := _action_button("⚛  Домашнее задание по физике", Color("#258DBE"))
+    physics.pressed.connect(func():
+        ui.popup.hide()
+        _start_lesson("Physics", false, true)
+    )
+    box.add_child(physics)
 
 func _show_account_popup() -> void:
     var ui := _make_popup("Аккаунт Axiom", 620, 720)
@@ -908,6 +1123,8 @@ func _refresh_profile_header() -> void:
         profile_avatar_button.texture_normal = RinaAvatarTexture if avatar_is_rina else AlexAvatarTexture
     if is_instance_valid(profile_name_label):
         profile_name_label.text = profile_name if not profile_name.is_empty() else "Мой профиль"
+    if is_instance_valid(education_summary_label):
+        education_summary_label.text = _education_summary()
 
 func _quick_card(symbol: String, title: String, subtitle: String, section: String) -> Control:
     var panel := PanelContainer.new()
