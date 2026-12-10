@@ -1458,23 +1458,136 @@ func _sync_cloud_profile() -> Dictionary:
         status_label.text = "Облачная синхронизация: " + str(response.get("error", "ошибка"))
     return response
 
+func _format_task_answer(value: float) -> String:
+    if absf(value - roundf(value)) < 0.0001:
+        return str(roundi(value))
+    return str(snappedf(value, 0.01))
+
+func _make_task(
+    prompt: String,
+    answer: float,
+    explanation: String,
+    skill: String,
+    difficulty: int
+) -> Dictionary:
+    var correct_text := _format_task_answer(answer)
+    var delta := maxf(1.0, absf(answer) * 0.18)
+    var candidates: Array[float] = [answer, answer + delta, answer - delta, answer * 2.0 + 1.0]
+    var choices: Array[String] = []
+    for candidate in candidates:
+        var label := _format_task_answer(candidate)
+        if not choices.has(label):
+            choices.append(label)
+    var filler := 1
+    while choices.size() < 4:
+        choices.append(_format_task_answer(answer + delta * (filler + 1)))
+        filler += 1
+    choices.shuffle()
+    return {
+        "prompt": prompt,
+        "choices": choices,
+        "correct": choices.find(correct_text),
+        "explanation": explanation,
+        "skill": skill,
+        "difficulty": clampi(difficulty, 1, 5)
+    }
+
 func _math_questions() -> Array[Dictionary]:
-    return [
-        {"prompt": "What is 7 + 5?", "choices": ["10", "12", "13", "14"], "correct": 1, "explanation": "7 + 5 = 12. Make 10 first, then add 2.", "skill": "arithmetic", "difficulty": 1},
-        {"prompt": "Solve: x + 6 = 13.", "choices": ["5", "7", "8", "9"], "correct": 1, "explanation": "Subtract 6 from both sides: x = 7.", "skill": "equations", "difficulty": 2},
-        {"prompt": "A rectangle is 4 cm by 3 cm. What is its area?", "choices": ["7 cm²", "12 cm²", "14 cm²", "16 cm²"], "correct": 1, "explanation": "Area = length × width = 4 × 3 = 12 cm².", "skill": "geometry", "difficulty": 2},
-        {"prompt": "What is 25% of 80?", "choices": ["10", "15", "20", "25"], "correct": 2, "explanation": "25% is one quarter. 80 ÷ 4 = 20.", "skill": "percentages", "difficulty": 3},
-        {"prompt": "Continue the pattern: 2, 4, 6, ...", "choices": ["7", "8", "9", "10"], "correct": 1, "explanation": "The sequence increases by 2, so the next number is 8.", "skill": "sequences", "difficulty": 1}
-    ]
+    var level := _education_bank_level()
+    var a := maxi(3, level + 2)
+    var b := maxi(2, level + 4)
+    var c := 2 + level % 5
+    var tasks: Array[Dictionary] = []
+
+    if level <= 4:
+        tasks = [
+            _make_task("Вычисли: %d + %d." % [a, b], a + b, "Сложи числа по разрядам.", "addition", 1),
+            _make_task("Вычисли: %d × %d." % [a, c], a * c, "Умножение можно представить как повторное сложение.", "multiplication", 1),
+            _make_task("Было %d предметов, %d раздали. Сколько осталось?" % [b * 2, b], b, "Из начального количества вычти то, что раздали.", "subtraction", 1),
+            _make_task("Сколько будет половина от %d?" % [c * 2], c, "Половина — это деление на два.", "fractions", 1),
+            _make_task("Периметр квадрата со стороной %d см равен…" % [a], a * 4, "Периметр квадрата равен четырём одинаковым сторонам.", "perimeter", 2),
+            _make_task("В %d коробках по %d карандашей. Сколько карандашей?" % [c, a], c * a, "Умножь количество коробок на число карандашей в каждой.", "word-problem", 2),
+            _make_task("Продолжи ряд: %d, %d, %d, …" % [a, a + 2, a + 4], a + 6, "Каждый следующий член увеличивается на два.", "sequence", 1),
+            _make_task("Сколько минут в %d часах?" % [c], c * 60, "В одном часе 60 минут.", "time", 1),
+            _make_task("Переведи %d метров в сантиметры." % [c], c * 100, "Один метр содержит сто сантиметров.", "measurement", 2),
+            _make_task("Найди площадь прямоугольника %d × %d." % [a, c], a * c, "Площадь прямоугольника равна длине, умноженной на ширину.", "area", 2)
+        ]
+    elif level <= 9:
+        tasks = [
+            _make_task("Реши уравнение: x + %d = %d." % [a, a + b], b, "Вычти известное слагаемое из обеих частей.", "equations", 2),
+            _make_task("Найди %d процентов от %d." % [25, a * 4], a, "25 процентов — это одна четверть числа.", "percentages", 2),
+            _make_task("Найди площадь прямоугольника со сторонами %d и %d." % [a, b], a * b, "Площадь равна произведению сторон.", "area", 2),
+            _make_task("Отношение 2 к 3. Сколько будет 2 части, если одна часть равна %d?" % [a], a * 2, "Умножь значение одной части на две.", "ratio", 2),
+            _make_task("Тело прошло %d км за %d часа. Найди среднюю скорость." % [a * 2, 2], a, "Скорость равна пути, делённому на время.", "speed", 3),
+            _make_task("Два угла треугольника равны %d° и %d°. Найди третий." % [a * 5, b * 4], 180 - a * 5 - b * 4, "Сумма внутренних углов треугольника равна 180°.", "geometry", 3),
+            _make_task("Найди среднее чисел %d, %d и %d." % [a, b, c], (a + b + c) / 3.0, "Сложи числа и раздели сумму на три.", "statistics", 2),
+            _make_task("Реши: %d x = %d. Найди x." % [c, c * b], b, "Раздели обе части уравнения на коэффициент при x.", "equations", 3),
+            _make_task("В мешке %d красных и %d синих шаров. Всего шаров?" % [a, b], a + b, "Сложи количество красных и синих шаров.", "probability", 2),
+            _make_task("Катеты прямоугольного треугольника равны 3 и 4. Гипотенуза равна…" , 5, "По теореме Пифагора: 3² + 4² = 25, поэтому гипотенуза равна 5.", "pythagoras", 3)
+        ]
+    else:
+        tasks = [
+            _make_task("Для x² − %d x + %d = 0 найди сумму корней." % [a + b, a * b], a + b, "По теореме Виета сумма корней равна коэффициенту при x со знаком минус.", "quadratic", 4),
+            _make_task("Найди производную f(x)=x² в точке x=%d." % [a], 2 * a, "Производная x² равна 2x.", "derivative", 4),
+            _make_task("Скалярное произведение (1,%d) и (%d,1) равно…" % [a, b], a + b, "Перемножь соответствующие координаты и сложи результаты.", "vectors", 4),
+            _make_task("Найди sin 30° в десятичной форме.", 0.5, "sin 30° = 1/2 = 0,5.", "trigonometry", 4),
+            _make_task("Сколькими способами можно выбрать 2 элемента из 5?" , 10, "C(5,2)=5×4/2=10.", "combinatorics", 4),
+            _make_task("Вычисли log₂(%d)." % [16], 4, "2 в четвёртой степени равно 16.", "logarithms", 5),
+            _make_task("Определитель матрицы [[2,1],[1,3]] равен…" , 5, "Определитель равен 2×3 − 1×1 = 5.", "linear-algebra", 5),
+            _make_task("Вычисли интеграл от x на отрезке [0;2].", 2, "Первообразная x — x²/2; подстановка границ даёт 2.", "integrals", 5),
+            _make_task("Найди предел (x²−%d)/(x−%d) при x→%d." % [a * a, a, a], 2 * a, "Разложи разность квадратов: (x−a)(x+a), предел равен 2a.", "limits", 5),
+            _make_task("Реши уравнение: 3x − %d = %d." % [a, b], (a + b) / 3.0, "Прибавь %d к обеим частям и раздели на три." % [a], "algebra", 4)
+        ]
+    return tasks
 
 func _physics_questions() -> Array[Dictionary]:
-    return [
-        {"prompt": "A body travels 3 m, then another 4 m. What distance did it travel?", "choices": ["5 m", "6 m", "7 m", "8 m"], "correct": 2, "explanation": "Total distance is the sum of both segments: 3 + 4 = 7 m.", "skill": "measurement", "difficulty": 1},
-        {"prompt": "A car travels 20 m in 4 s. What is its speed?", "choices": ["4 m/s", "5 m/s", "6 m/s", "8 m/s"], "correct": 1, "explanation": "Speed = distance ÷ time = 20 ÷ 4 = 5 m/s.", "skill": "kinematics", "difficulty": 2},
-        {"prompt": "A 2 kg object accelerates at 3 m/s². What force acts on it?", "choices": ["5 N", "6 N", "8 N", "9 N"], "correct": 1, "explanation": "Newton's second law: F = ma = 2 × 3 = 6 N.", "skill": "dynamics", "difficulty": 3},
-        {"prompt": "A 12 V source is connected to a 3 Ω resistor. What current flows?", "choices": ["2 A", "3 A", "4 A", "6 A"], "correct": 2, "explanation": "Ohm's law: I = U/R = 12/3 = 4 A.", "skill": "electricity", "difficulty": 3},
-        {"prompt": "The angle of incidence is 35°. What is the angle of reflection?", "choices": ["25°", "35°", "55°", "70°"], "correct": 1, "explanation": "The law of reflection says the angle of reflection equals the angle of incidence.", "skill": "optics", "difficulty": 2}
-    ]
+    var level := _education_bank_level()
+    var mass := maxi(1, level % 8 + 1)
+    var speed := maxi(2, level % 7 + 2)
+    var time := maxi(2, level % 5 + 2)
+    var force := mass * speed
+    var tasks: Array[Dictionary] = []
+
+    if level <= 4:
+        tasks = [
+            _make_task("Тело прошло %d м, а затем ещё %d м. Найди весь путь." % [mass, speed], mass + speed, "Сложи длины двух участков пути.", "distance", 1),
+            _make_task("Переведи %d см в миллиметры." % [mass], mass * 10, "В одном сантиметре десять миллиметров.", "measurement", 1),
+            _make_task("Сколько секунд в %d минутах?" % [time], time * 60, "В одной минуте 60 секунд.", "time", 1),
+            _make_task("Масса предмета %d кг. Сколько это граммов?" % [mass], mass * 1000, "Один килограмм равен тысяче граммов.", "mass", 1),
+            _make_task("Температура была %d °C и выросла на %d °C. Найди новую." % [mass, speed], mass + speed, "При повышении температуры прибавь изменение.", "temperature", 1),
+            _make_task("Автомобиль прошёл %d м за %d с. Скорость равна…" % [mass * time, time], mass, "Скорость равна расстоянию, делённому на время.", "speed", 2),
+            _make_task("Масса %d кг, g=10 Н/кг. Найди вес." % [mass], mass * 10, "Вес равен массе, умноженной на ускорение свободного падения.", "weight", 2),
+            _make_task("Сколько метров в %d сантиметрах?" % [speed * 100], speed, "В одном метре сто сантиметров.", "measurement", 1),
+            _make_task("Лёгкий предмет массой %d кг и тяжёлый %d кг. Общая масса?" % [mass, speed], mass + speed, "Сложи массы предметов.", "mass", 1),
+            _make_task("Путь %d м пройден за %d с. Найди скорость." % [mass * speed, speed], mass, "v=s/t.", "speed", 2)
+        ]
+    elif level <= 9:
+        tasks = [
+            _make_task("Масса %d кг, ускорение %d м/с². Найди силу." % [mass, speed], mass * speed, "По второму закону Ньютона F=ma.", "force", 3),
+            _make_task("Сила %d Н действует на площадь %d м². Найди давление." % [mass * 10, speed], mass * 10.0 / speed, "Давление равно силе, делённой на площадь.", "pressure", 3),
+            _make_task("Масса %d кг, объём %d л. Найди плотность в кг/л." % [mass * speed, speed], mass, "Плотность равна массе, делённой на объём.", "density", 3),
+            _make_task("Сила %d Н перемещает тело на %d м. Найди работу." % [mass, speed], mass * speed, "Работа равна силе, умноженной на путь.", "work", 3),
+            _make_task("Работа %d Дж выполнена за %d с. Найди мощность." % [mass * speed, speed], mass, "Мощность равна работе, делённой на время.", "power", 3),
+            _make_task("Тело массой %d кг подняли на %d м. Найди ΔE при g=10." % [mass, speed], mass * speed * 10, "Потенциальная энергия mgh.", "energy", 3),
+            _make_task("Скорость выросла до %d м/с за %d с. Найди ускорение." % [mass * speed, speed], mass, "Ускорение равно изменению скорости, делённому на время.", "acceleration", 3),
+            _make_task("Напряжение %d В, ток %d А. Найди сопротивление." % [mass * 12, speed], mass * 12.0 / speed, "По закону Ома R=U/I.", "resistance", 4),
+            _make_task("Напряжение %d В и ток %d А. Найди мощность." % [mass, speed], mass * speed, "Электрическая мощность P=UI.", "electricity", 4),
+            _make_task("Волна прошла %d м за %d с. Найди скорость." % [mass * time, time], mass, "Скорость волны равна расстоянию, делённому на время.", "waves", 4)
+        ]
+    else:
+        tasks = [
+            _make_task("Масса %d кг, ускорение %d м/с². Найди силу." % [mass, speed], force, "Второй закон Ньютона: F=ma.", "newton", 4),
+            _make_task("Ток %d А проходит через сопротивление %d Ом. Напряжение равно…" % [mass, speed], mass * speed, "Закон Ома: U=IR.", "electricity", 4),
+            _make_task("Тело массой %d кг движется со скоростью %d м/с. Найди кинетическую энергию." % [mass, speed], mass * speed * speed / 2.0, "Кинетическая энергия равна mv²/2.", "mechanics", 5),
+            _make_task("Импульс тела массой %d кг и скоростью %d м/с равен…" % [mass, speed], mass * speed, "Импульс p=mv.", "momentum", 4),
+            _make_task("Заряд %d Кл движется со скоростью %d м/с в поле 1 Тл. Сила Лоренца равна…" % [mass, speed], mass * speed, "Для перпендикулярного движения F=qvB.", "electromagnetism", 5),
+            _make_task("Работа %d Дж выполнена за %d с. Найди мощность." % [mass * speed, speed], mass, "Мощность равна работе, делённой на время.", "power", 4),
+            _make_task("Волна движется со скоростью %d м/с и имеет длину %d м. Частота?" % [mass * speed, speed], mass, "Используй f=v/λ.", "waves", 5),
+            _make_task("Сопротивления %d Ом и %d Ом соединены последовательно. Общее сопротивление?" % [mass, speed], mass + speed, "При последовательном соединении сопротивления складываются.", "circuits", 4),
+            _make_task("Масса %d кг воды нагревается на 1 °C. Удельная теплоёмкость 4200. Сколько кДж примерно?" % [mass], mass * 4.2, "Q=cmΔT; переведи джоули в килоджоули.", "thermodynamics", 5),
+            _make_task("Собирающая линза имеет фокусное расстояние 0,1 м. Оптическая сила?" , 10, "D=1/f=10 диоптрий.", "optics", 5)
+        ]
+    return tasks
 
 func _action_button(caption: String, color: Color) -> Button:
     var button := Button.new()
