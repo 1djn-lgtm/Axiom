@@ -949,12 +949,12 @@ func _account_delete(message: Label, password: String) -> void:
     if not reauth.ok:
         message.text = str(reauth.get("error", "Не удалось подтвердить пароль."))
         return
+    var deleted_uid := cloud_client.user_id
     message.text = "Удаляем аккаунт и облачный профиль…"
     var response: Dictionary = await cloud_client.delete_account()
     if not response.ok:
         message.text = str(response.get("error", "Не удалось удалить аккаунт. Повтори вход и попробуй снова."))
         return
-    var deleted_uid := cloud_client.user_id
     var cache_path := ProjectSettings.globalize_path("user://axiom_account_" + deleted_uid + ".cfg")
     if FileAccess.file_exists(cache_path):
         DirAccess.remove_absolute(cache_path)
