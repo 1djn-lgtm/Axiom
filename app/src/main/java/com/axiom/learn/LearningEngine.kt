@@ -34,7 +34,15 @@ internal object LearningEngine {
     private const val SESSION_SIZE = 10
 
     fun skillKey(subject: Subject, question: Question): String =
-        "${subject.name}:${question.grade}:${question.topic}"
+        keyFor(
+            subject,
+            question.grade,
+            question.topic,
+            question.curriculumCode,
+            question.curriculumGrade,
+            question.examGoal,
+            question.institutionType
+        )
 
     fun questionKey(question: Question): String =
         question.questionId.takeIf { it.isNotBlank() }
@@ -246,13 +254,28 @@ internal object LearningEngine {
                     examGoal = examGoal,
                     institutionType = institutionType
                 )
-                keyFor(subject, grade, topic) to memory
+                keyFor(
+                    subject,
+                    grade,
+                    topic,
+                    curriculumCode,
+                    curriculumGrade,
+                    examGoal,
+                    institutionType
+                ) to memory
             }.getOrNull()
         }.toMap()
     }
 
-    private fun keyFor(subject: Subject, grade: Int, topic: String): String =
-        "${subject.name}:$grade:$topic"
+    private fun keyFor(
+        subject: Subject,
+        grade: Int,
+        topic: String,
+        curriculumCode: String,
+        curriculumGrade: Int,
+        examGoal: String,
+        institutionType: String
+    ): String = "${subject.name}:$grade:$topic:$curriculumCode:$curriculumGrade:$examGoal:$institutionType"
 
     private fun findQuestion(lang: Lang, memory: SkillMemory, taskKey: String): Question? {
         val bank = QuestionBank.build(
