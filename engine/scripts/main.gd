@@ -1039,7 +1039,8 @@ func _show_search_results(query: String) -> void:
         for question in tasks:
             var prompt := str(question.get("prompt", ""))
             var skill := str(question.get("skill", ""))
-            if prompt.to_lower().contains(normalized_query) or skill.to_lower().contains(normalized_query):
+            var subject_name := "математика" if subject == "Mathematics" else "физика"
+            if subject_name.contains(normalized_query) or prompt.to_lower().contains(normalized_query) or skill.to_lower().contains(normalized_query):
                 matches.append({"subject": subject, "question": question})
 
     var ui := _make_popup("Результаты поиска", 660, 540)
@@ -1355,7 +1356,7 @@ func _start_lesson(subject: String, review_only: bool = false, homework: bool = 
     var bank := _math_questions() if subject == "Mathematics" else _physics_questions()
     active_questions = LearningEngine.build_session(bank, skill_memory, subject, 10 if homework else 5, review_only)
     if active_questions.is_empty():
-        status_label.text = "No saved mistakes yet. Complete a lesson first."
+        status_label.text = "Пока нет сохранённых заданий для повторения. Сначала пройди урок."
         return
     question_index = 0
     correct_answers = 0
