@@ -349,7 +349,7 @@ class MainActivity : ComponentActivity() {
                         soundEnabled = prefs[SOUND_KEY] ?: true,
                         hapticsEnabled = prefs[HAPTICS_KEY] ?: true,
                         animationsEnabled = prefs[ANIMATIONS_KEY] ?: true,
-                        darkTheme = prefs[DARK_THEME_KEY] ?: false,
+                        darkTheme = prefs[DARK_THEME_KEY] ?: true,
                         dailyReminderEnabled = prefs[DAILY_REMINDER_KEY] ?: false,
                         reminderHour = prefs[REMINDER_HOUR_KEY] ?: 19,
                         reminderMinute = prefs[REMINDER_MINUTE_KEY] ?: 0,
