@@ -1009,6 +1009,13 @@ class MainActivity : ComponentActivity() {
                                                                     prefs[SKILL_STATE_KEY] = ""
                                                                     prefs[PROFILE_NAME_KEY] = ""
                                                                     prefs[AVATAR_KEY] = "alex"
+                                                                    prefs[EDUCATION_COUNTRY_KEY] = "RU"
+                                                                    prefs[INSTITUTION_TYPE_KEY] = "SCHOOL"
+                                                                    prefs[INSTITUTION_NAME_KEY] = ""
+                                                                    prefs[EDUCATION_LEVEL_KEY] = 1
+                                                                    prefs[STUDY_PROGRAM_KEY] = "GENERAL"
+                                                                    prefs[STUDY_LANGUAGE_KEY] = "RU"
+                                                                    prefs[EXAM_GOAL_KEY] = "NONE"
                                                                 }
                                                                 engineState = emptyMap()
                                                                 xp = 0
