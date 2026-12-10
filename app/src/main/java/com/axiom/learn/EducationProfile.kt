@@ -38,13 +38,18 @@ internal data class EducationProfile(
     fun normalized(): EducationProfile {
         val country = countryCode.takeIf { it in setOf("RU", "RO", "INTL") } ?: "RU"
         val type = institutionType.takeIf { it in setOf("SCHOOL", "LYCEUM", "COLLEGE", "UNIVERSITY", "TUTORING", "HOME") } ?: "SCHOOL"
+        val allowedGoals = when (country) {
+            "RU" -> setOf("NONE", "SCHOOL", "OGE_EGE", "OLYMPIAD", "UNIVERSITY")
+            "RO" -> setOf("NONE", "SCHOOL", "BAC", "OLYMPIAD", "UNIVERSITY")
+            else -> setOf("NONE", "SCHOOL", "IB", "OLYMPIAD", "UNIVERSITY")
+        }
         val profile = copy(
             countryCode = country,
             institutionType = type,
             institutionName = institutionName.trim().take(100),
             studyProgram = studyProgram.takeIf { it in setOf("GENERAL", "SCIENCE", "TECH", "HUMANITIES", "ECONOMICS", "ARTS", "VOCATIONAL") } ?: "GENERAL",
             studyLanguage = studyLanguage.takeIf { it in setOf("RU", "RO", "EN", "OTHER") } ?: "OTHER",
-            examGoal = examGoal.takeIf { it in setOf("NONE", "SCHOOL", "OGE_EGE", "BAC", "IB", "OLYMPIAD", "UNIVERSITY") } ?: "NONE"
+            examGoal = examGoal.takeIf { it in allowedGoals } ?: "NONE"
         )
         val levels = profile.availableLevels().map { it.first }
         return profile.copy(classLevel = classLevel.takeIf { it in levels } ?: levels.first())
