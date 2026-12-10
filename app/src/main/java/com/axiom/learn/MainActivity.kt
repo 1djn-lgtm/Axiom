@@ -169,7 +169,12 @@ internal data class Question(
     val examTracks: List<String> = emptyList(),
     val misconceptionTags: List<String> = emptyList(),
     val estimatedSeconds: Int = 30,
-    val isReview: Boolean = false
+    val isReview: Boolean = false,
+    val questionId: String = "",
+    val curriculumCode: String = "RU",
+    val curriculumGrade: Int = grade,
+    val examGoal: String = "NONE",
+    val institutionType: String = "SCHOOL"
 )
 
 private fun friendlyAuthMessage(error: Exception?, lang: Lang): String {
