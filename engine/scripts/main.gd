@@ -205,6 +205,7 @@ func _build_ui() -> void:
     search.add_theme_color_override("font_placeholder_color", Color("#8E80A7"))
     search.add_theme_stylebox_override("normal", _panel_style(Color("#1A1230"), 14))
     search.add_theme_stylebox_override("focus", _panel_style(Color("#24183D"), 14))
+    search.text_submitted.connect(_show_search_results)
     top_row.add_child(search)
 
     var top_spacer := Control.new()
@@ -1020,6 +1021,100 @@ func _nav_button(caption: String, section: String, selected: bool = false) -> Bu
     button.add_theme_stylebox_override("hover", _panel_style(Color("#29183F"), 12))
     button.pressed.connect(func(): _show_section(section))
     return button
+
+func _show_search_results(query: String) -> void:
+    var normalized_query := query.strip_edges().to_lower()
+    if normalized_query.length() < 2:
+        status_label.text = "Для поиска введи хотя бы два символа."
+        return
+
+    var matches: Array[Dictionary] = []
+    var banks := [
+        {"subject": "Mathematics", "tasks": _math_questions()},
+        {"subject": "Physics", "tasks": _physics_questions()}
+    ]
+    for bank in banks:
+        var subject := str(bank["subject"])
+        var tasks: Array = bank["tasks"]
+        for question in tasks:
+            var prompt := str(question.get("prompt", ""))
+            var skill := str(question.get("skill", ""))
+            if prompt.to_lower().contains(normalized_query) or skill.to_lower().contains(normalized_query):
+                matches.append({"subject": subject, "question": question})
+
+    var ui := _make_popup("Результаты поиска", 660, 540)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label(
+        "По запросу «%s» найдено: %d" % [query.strip_edges(), matches.size()],
+        MUTED,
+        12
+    ))
+
+    if matches.is_empty():
+        box.add_child(_popup_label(
+            "Ничего не найдено. Попробуй название темы: например, «проценты», «скорость», «энергия» или «уравнение».",
+            Color.WHITE,
+            13
+        ))
+        return
+
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(0, 390)
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    box.add_child(scroll)
+
+    var results_column := VBoxContainer.new()
+    results_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    results_column.add_theme_constant_override("separation", 9)
+    scroll.add_child(results_column)
+
+    for index in range(mini(matches.size(), 12)):
+        var item: Dictionary = matches[index]
+        var question: Dictionary = item["question"]
+        var subject := str(item["subject"])
+        var card := PanelContainer.new()
+        card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        card.add_theme_stylebox_override("panel", _panel_style(SURFACE_SOFT, 13))
+        results_column.add_child(card)
+
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", 12)
+        card.add_child(row)
+
+        var copy := VBoxContainer.new()
+        copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        copy.add_theme_constant_override("separation", 4)
+        row.add_child(copy)
+        copy.add_child(_popup_label(
+            ("МАТЕМАТИКА" if subject == "Mathematics" else "ФИЗИКА") + " · " + str(question.get("skill", "ТЕМА")),
+            PURPLE_LIGHT if subject == "Mathematics" else CYAN,
+            10
+        ))
+        copy.add_child(_popup_label(str(question.get("prompt", "")), Color.WHITE, 12))
+
+        var open_button := _action_button("Открыть", PURPLE)
+        open_button.custom_minimum_size = Vector2(104, 42)
+        var selected_subject := subject
+        var selected_question: Dictionary = question.duplicate(true)
+        open_button.pressed.connect(func():
+            ui.popup.hide()
+            call_deferred("_start_search_task", selected_subject, selected_question)
+        )
+        row.add_child(open_button)
+
+
+func _start_search_task(subject: String, question: Dictionary) -> void:
+    active_subject = subject
+    active_review_only = false
+    active_homework = false
+    active_questions.clear()
+    active_questions.append(question.duplicate(true))
+    question_index = 0
+    correct_answers = 0
+    _build_quest_popup()
+    _show_question()
+    quest_popup.popup_centered(Vector2i(700, 700))
+
 
 func _show_section(section: String) -> void:
     match section:
