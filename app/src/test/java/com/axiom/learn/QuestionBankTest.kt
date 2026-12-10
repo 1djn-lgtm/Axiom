@@ -9,15 +9,15 @@ class QuestionBankTest {
     fun eachSubjectHasAtLeastFiveHundredTasks() {
         val mathCount = (1..14).sumOf { QuestionBank.build(Lang.RU, Subject.MATH, it).size }
         val physicsCount = (1..14).sumOf { QuestionBank.build(Lang.RU, Subject.PHYSICS, it).size }
-        assertEquals(700, mathCount)
-        assertEquals(700, physicsCount)
+        assertEquals(840, mathCount)
+        assertEquals(840, physicsCount)
     }
 
     @Test
     fun everyLevelHasFiftyQuestionsPerSubject() {
         for (grade in 1..14) {
-            assertEquals(50, QuestionBank.build(Lang.RU, Subject.MATH, grade).size)
-            assertEquals(50, QuestionBank.build(Lang.RU, Subject.PHYSICS, grade).size)
+            assertEquals(60, QuestionBank.build(Lang.RU, Subject.MATH, grade).size)
+            assertEquals(60, QuestionBank.build(Lang.RU, Subject.PHYSICS, grade).size)
         }
     }
 
@@ -51,6 +51,24 @@ class QuestionBankTest {
                 assertEquals(expected, observed)
             }
         }
+    }
+
+    @Test
+    fun newAppliedTaskFamiliesAreIncludedAtEveryLevel() {
+        for (grade in 1..14) {
+            assertTrue(QuestionBank.build(Lang.RU, Subject.MATH, grade).any { it.topic == "word_problem" })
+            assertTrue(QuestionBank.build(Lang.RU, Subject.PHYSICS, grade).any { it.topic == "experiment" })
+        }
+    }
+
+    @Test
+    fun educationProfileUsesRomanianAndInternationalCurriculumTags() {
+        val romanian = QuestionBank.build(Lang.RO, Subject.MATH, 11, "RO", 12, "BAC").first()
+        val international = QuestionBank.build(Lang.EN, Subject.PHYSICS, 8, "INTL", 8, "IB").first()
+        assertTrue(romanian.standard.startsWith("RO-UPPER-SECONDARY"))
+        assertTrue("RO-BACCALAUREATE-PRACTICE" in romanian.examTracks)
+        assertTrue(international.standard.startsWith("INTL-GRADE"))
+        assertTrue("IB-STYLE-PRACTICE" in international.examTracks)
     }
 
     @Test
