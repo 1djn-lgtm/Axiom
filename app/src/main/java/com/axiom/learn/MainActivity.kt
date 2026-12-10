@@ -686,9 +686,10 @@ class MainActivity : ComponentActivity() {
                                 enabled = !accountLoading && accountDeletePassword.length >= 6,
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                                 onClick = {
-                                    val user = firebaseAuth?.currentUser
+                                    val auth = firebaseAuth
+                                    val user = auth?.currentUser
                                     val email = user?.email
-                                    if (user == null || email.isNullOrBlank()) {
+                                    if (auth == null || user == null || email.isNullOrBlank()) {
                                         accountMessage = tr(language, "Не удалось определить аккаунт. Войди снова.", "Could not identify the account. Sign in again.", "无法识别账户，请重新登录。")
                                         showDeleteAccountConfirm = false
                                         return@Button
@@ -701,7 +702,7 @@ class MainActivity : ComponentActivity() {
                                             accountDeletePassword = ""
                                             accountMessage = friendlyAuthMessage(reauth.exception, language)
                                         } else {
-                                            com.google.firebase.firestore.FirebaseFirestore.getInstance(firebaseAuth.app)
+                                            com.google.firebase.firestore.FirebaseFirestore.getInstance(auth.app)
                                                 .collection("users")
                                                 .document(user.uid)
                                                 .delete()
@@ -715,7 +716,7 @@ class MainActivity : ComponentActivity() {
                                                                 accountLoading = false
                                                                 accountMessage = friendlyAuthMessage(accountDelete.exception, language)
                                                             } else {
-                                                                firebaseAuth.signOut()
+                                                                auth.signOut()
                                                                 scope.launch {
                                                                     applicationContext.axiomStore.edit { prefs ->
                                                                         prefs[XP_KEY] = 0
@@ -735,7 +736,7 @@ class MainActivity : ComponentActivity() {
                                                                     engineState = emptyMap()
                                                                     profileName = ""
                                                                     avatarId = "alex"
-                                                                    firebaseAuth.signInAnonymously().addOnCompleteListener { guest ->
+                                                                    auth.signInAnonymously().addOnCompleteListener { guest ->
                                                                         accountLoading = false
                                                                         accountDeletePassword = ""
                                                                         showDeleteAccountConfirm = false
