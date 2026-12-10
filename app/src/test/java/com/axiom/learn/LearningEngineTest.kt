@@ -108,4 +108,39 @@ class LearningEngineTest {
         assertEquals(10, session.size)
         assertFalse(session.drop(1).any { it.prompt == question.prompt })
     }
+
+    @Test
+    fun reviewRestoresTheSameTaskAcrossLanguagesAndCurricula() {
+        val russian = QuestionBank.build(
+            Lang.RU, Subject.MATH, 5,
+            curriculumCode = "RO",
+            curriculumGrade = 5,
+            examGoal = "BAC",
+            institutionType = "SCHOOL"
+        ).first()
+        val english = QuestionBank.build(
+            Lang.EN, Subject.MATH, 5,
+            curriculumCode = "RO",
+            curriculumGrade = 5,
+            examGoal = "BAC",
+            institutionType = "SCHOOL"
+        ).first()
+
+        assertEquals(LearningEngine.questionKey(russian), LearningEngine.questionKey(english))
+
+        val recorded = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, russian, false, 1_000L)
+        val restored = LearningEngine.deserialize(LearningEngine.serialize(recorded))
+        val memory = restored.getValue(LearningEngine.skillKey(Subject.MATH, russian))
+
+        assertEquals("RO", memory.curriculumCode)
+        assertEquals(5, memory.curriculumGrade)
+        assertEquals("BAC", memory.examGoal)
+        assertEquals("SCHOOL", memory.institutionType)
+
+        val review = LearningEngine.buildReviewSession(Lang.EN, Subject.MATH, restored)
+        assertEquals(1, review.size)
+        assertEquals(english.prompt, review.single().prompt)
+        assertEquals(english.standard, review.single().standard)
+        assertEquals(english.examTracks, review.single().examTracks)
+    }
 }
