@@ -23,6 +23,22 @@ class LearningEngineTest {
     }
 
     @Test
+    fun versionThreeProgressMigratesIntoPerTaskReviewCards() {
+        val question = QuestionBank.build(Lang.RU, Subject.MATH, 5).first().copy(questionId = "")
+        val state = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
+        val serializedV4 = LearningEngine.serialize(state)
+        val legacyRows = serializedV4.lineSequence().drop(1).map { it.substringBeforeLast('|') }
+        val serializedV3 = (listOf("v3") + legacyRows.toList()).joinToString("\\n")
+
+        val restored = LearningEngine.deserialize(serializedV3)
+        assertEquals(1, LearningEngine.pendingReviewCount(restored, Subject.MATH))
+        val review = LearningEngine.buildReviewSession(Lang.EN, Subject.MATH, restored)
+
+        assertEquals(1, review.size)
+        assertEquals(question.prompt.replace("Сколько", "What"), review.single().prompt.replace("What", "Сколько"))
+    }
+
+    @Test
     fun aMistakeIsScheduledAndCanBeRepeated() {
         val question = QuestionBank.build(Lang.RU, Subject.PHYSICS, 9).first()
         val now = 10_000L
