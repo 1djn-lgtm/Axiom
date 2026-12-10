@@ -1,6 +1,7 @@
 package com.axiom.learn
 
 import android.content.Context
+import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.EmailAuthProvider
@@ -41,21 +42,23 @@ internal fun syncAxiomProfile(
     language: String,
     streak: Int,
     skillState: String = "",
-    displayName: String = ""
-) {
-    val user = auth?.currentUser ?: return
+    displayName: String = "",
+    avatarId: String = "alex"
+): Task<Void>? {
+    val user = auth?.currentUser ?: return null
     val profile = mutableMapOf<String, Any>(
         "xp" to xp,
         "lessonsDone" to lessonsDone,
         "language" to language,
         "streak" to streak,
         "skillState" to skillState,
-        "updatedAt" to FieldValue.serverTimestamp()
+        "updatedAt" to FieldValue.serverTimestamp(),
+        "avatarId" to if (avatarId == "rina") "rina" else "alex"
     )
     displayName.trim().take(24).takeIf { it.isNotBlank() }?.let {
         profile["displayName"] = it
     }
-    FirebaseFirestore.getInstance(auth.app)
+    return FirebaseFirestore.getInstance(auth.app)
         .collection("users")
         .document(user.uid)
         .set(profile, SetOptions.merge())
