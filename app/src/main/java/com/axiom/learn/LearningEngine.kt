@@ -195,9 +195,13 @@ internal object LearningEngine {
 
         if (dueReviews.size == count) return dueReviews
 
-        val dueKeys = dueReviews.mapTo(mutableSetOf(), ::questionKey)
+        val scheduledKeys = state.values
+            .asSequence()
+            .filter { it.subject == subject }
+            .flatMap { memory -> taskCards(memory).asSequence().map { it.questionKey } }
+            .toMutableSet()
         val topicGroups = QuestionBank.build(lang, subject, grade, curriculumCode, curriculumGrade, examGoal, institutionType)
-            .filterNot { questionKey(it) in dueKeys }
+            .filterNot { questionKey(it) in scheduledKeys }
             .groupBy { it.topic }
             .values
             .map { group ->
@@ -289,9 +293,9 @@ internal object LearningEngine {
                 val topic = decode(parts[2])
                 val reviewKeys = decode(parts[10])
                 val mistakeKeys = if (parts.size >= 12) decode(parts[11]) else reviewKeys
-                val curriculumCode = if (parts.size == 16) decode(parts[12]) else "RU"
-                val curriculumGrade = if (parts.size == 16) parts[13].toInt().coerceIn(0, 14) else grade
-                val examGoal = if (parts.size == 16) decode(parts[14]) else "NONE"
+                val curriculumCode = if (parts.size >= 16) decode(parts[12]) else "RU"
+                val curriculumGrade = if (parts.size >= 16) parts[13].toInt().coerceIn(0, 14) else grade
+                val examGoal = if (parts.size >= 16) decode(parts[14]) else "NONE"
                 val institutionType = if (parts.size >= 16) decode(parts[15]) else "SCHOOL"
                 val reviewCards = if (parts.size == 17) decode(parts[16]) else ""
                 val memory = SkillMemory(
@@ -347,8 +351,10 @@ internal object LearningEngine {
             institutionType = memory.institutionType
         )
         return bank.firstOrNull { questionKey(it) == taskKey }
-            ?: bank.firstOrNull { legacyQuestionKey(it) == taskKey }
-            ?: bank.firstOrNull { it.topic == memory.topic }
+            ?: if ('~' in taskKey) {
+                bank.firstOrNull { legacyQuestionKey(it) == taskKey }
+                    ?: bank.firstOrNull { it.topic == memory.topic }
+            } else null
     }
 
     private fun taskCards(memory: SkillMemory): List<ReviewCardMemory> {
