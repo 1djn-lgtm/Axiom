@@ -2,8 +2,10 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function ownsUserDocument(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    function ownsRegisteredUserDocument(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
     function validUserProfile() {
@@ -49,10 +51,10 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if ownsUserDocument(userId);
+      allow get: if ownsRegisteredUserDocument(userId);
       allow list: if false;
-      allow create, update: if ownsUserDocument(userId) && validUserProfile();
-      allow delete: if ownsUserDocument(userId);
+      allow create, update: if ownsRegisteredUserDocument(userId) && validUserProfile();
+      allow delete: if ownsRegisteredUserDocument(userId);
     }
   }
 }
