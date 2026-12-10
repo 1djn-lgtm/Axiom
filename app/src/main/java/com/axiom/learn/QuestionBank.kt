@@ -211,7 +211,14 @@ internal object QuestionBank {
             standard = EducationCurriculum.standardTag(curriculumCode, institutionType, curriculumGrade),
             examTracks = exam,
             misconceptionTags = RussianCurriculum.misconceptionTags(subject, kind),
-            estimatedSeconds = when { grade <= 3 -> 25; grade <= 6 -> 40; grade <= 9 -> 55; else -> 75 }
+            estimatedSeconds = when { grade <= 3 -> 25; grade <= 6 -> 40; grade <= 9 -> 55; else -> 75 },
+            questionId = listOf(
+                curriculumCode, institutionType, curriculumGrade, examGoal, subject.name, grade, kind, variant
+            ).joinToString(":"),
+            curriculumCode = curriculumCode,
+            curriculumGrade = curriculumGrade,
+            examGoal = examGoal,
+            institutionType = institutionType
         )
     }
 
