@@ -30,7 +30,7 @@ internal data class EducationProfile(
     val countryCode: String = "RU",
     val institutionType: String = "SCHOOL",
     val institutionName: String = "",
-    val classLevel: Int = 7,
+    val classLevel: Int = 1,
     val studyProgram: String = "GENERAL",
     val studyLanguage: String = "RU",
     val examGoal: String = "NONE"
@@ -252,16 +252,31 @@ internal fun EducationProfileCard(
                     }
                 }
                 Text(tr(lang, "Учебная цель", "Learning goal", "学习目标"), color = AxiomInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
+                val availableGoals = when (profile.countryCode) {
+                    "RU" -> listOf(
                         "NONE" to tr(lang, "Без экзамена", "No exam", "无考试"),
                         "SCHOOL" to tr(lang, "Школьная программа", "School curriculum", "学校课程"),
                         "OGE_EGE" to "ОГЭ / ЕГЭ",
+                        "OLYMPIAD" to tr(lang, "Олимпиада", "Olympiad", "竞赛"),
+                        "UNIVERSITY" to tr(lang, "Поступление", "University entry", "升学")
+                    )
+                    "RO" -> listOf(
+                        "NONE" to tr(lang, "Без экзамена", "No exam", "无考试"),
+                        "SCHOOL" to tr(lang, "Школьная программа", "School curriculum", "学校课程"),
                         "BAC" to "Bacalaureat",
+                        "OLYMPIAD" to tr(lang, "Олимпиада", "Olympiad", "竞赛"),
+                        "UNIVERSITY" to tr(lang, "Поступление", "University entry", "升学")
+                    )
+                    else -> listOf(
+                        "NONE" to tr(lang, "Без экзамена", "No exam", "无考试"),
+                        "SCHOOL" to tr(lang, "Общая программа", "General curriculum", "通用课程"),
                         "IB" to "IB",
                         "OLYMPIAD" to tr(lang, "Олимпиада", "Olympiad", "竞赛"),
                         "UNIVERSITY" to tr(lang, "Поступление", "University entry", "升学")
-                    ).forEach { (goal, label) ->
+                    )
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    availableGoals.forEach { (goal, label) ->
                         FilterChip(
                             selected = profile.examGoal == goal,
                             onClick = { onChange(profile.copy(examGoal = goal)) },
