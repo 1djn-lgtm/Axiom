@@ -157,6 +157,22 @@ func sign_in(email: String, password: String) -> Dictionary:
         _accept_session(response.data)
     return response
 
+func reauthenticate(email: String, password: String) -> Dictionary:
+    if not has_email_account():
+        return {"ok": false, "error": "Sign in to the email account before confirming this action."}
+    var expected_uid := user_id
+    var response := await _auth_post("accounts:signInWithPassword", {
+        "email": email.strip_edges().to_lower(),
+        "password": password,
+        "returnSecureToken": true
+    })
+    if not response.ok:
+        return response
+    if str(response.data.get("localId", "")) != expected_uid:
+        return {"ok": false, "error": "The credentials do not match the currently signed-in account."}
+    _accept_session(response.data)
+    return {"ok": true}
+
 func create_account(email: String, password: String) -> Dictionary:
     var safe_email := email.strip_edges().to_lower()
     if not safe_email.contains("@") or password.length() < 6:
