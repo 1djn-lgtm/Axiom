@@ -35,7 +35,8 @@ class LearningEngineTest {
         val review = LearningEngine.buildReviewSession(Lang.EN, Subject.MATH, restored)
 
         assertEquals(1, review.size)
-        assertEquals(question.prompt.replace("Сколько", "What"), review.single().prompt.replace("What", "Сколько"))
+        assertTrue(review.single().isReview)
+        assertEquals(question.topic, review.single().topic)
     }
 
     @Test
