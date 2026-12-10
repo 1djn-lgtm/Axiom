@@ -75,7 +75,7 @@ internal data class EducationProfile(
         }
 
     val curriculumGrade: Int
-        get() = if (institutionType in setOf("SCHOOL", "LYCEUM", "HOME", "TUTORING")) classLevel else learningGrade
+        get() = classLevel.coerceAtLeast(0)
 
     fun routeLabel(lang: Lang): String = when {
         institutionType == "COLLEGE" -> tr(lang, "Профессиональное / среднее специальное образование", "Vocational / further education", "职业 / 专科教育")
