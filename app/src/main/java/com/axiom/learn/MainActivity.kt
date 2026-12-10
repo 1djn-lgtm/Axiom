@@ -249,7 +249,7 @@ class MainActivity : ComponentActivity() {
             var profileNameSyncJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
             fun updateProfileName(rawValue: String) {
-                val safeName = rawValue.replace("\\n", "").take(24)
+                val safeName = rawValue.replace("\n", "").take(24)
                 profileName = safeName
                 scope.launch {
                     applicationContext.axiomStore.edit { prefs -> prefs[PROFILE_NAME_KEY] = safeName }
