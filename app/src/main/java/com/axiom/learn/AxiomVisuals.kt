@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +36,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 internal enum class AxiomHeroMood { HAPPY, THINKING, CELEBRATE }
+
+internal var AxiomAnimationsEnabled by androidx.compose.runtime.mutableStateOf(true)
 
 /** Shared Axiom anime characters. The left crop is Alex; the right crop is Rina. */
 @Composable
