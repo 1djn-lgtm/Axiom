@@ -82,6 +82,22 @@ class QuestionBankTest {
     }
 
     @Test
+    fun taskIdsAreUniqueAndStableAcrossInterfaceLanguages() {
+        for (subject in Subject.values()) {
+            for (grade in 1..14) {
+                val russian = QuestionBank.build(Lang.RU, subject, grade)
+                val english = QuestionBank.build(Lang.EN, subject, grade)
+                val russianIds = russian.map { it.questionId }
+                val englishIds = english.map { it.questionId }
+
+                assertEquals(russian.size, russianIds.toSet().size)
+                assertTrue(russianIds.all { it.isNotBlank() })
+                assertEquals(russianIds.toSet(), englishIds.toSet())
+            }
+        }
+    }
+
+    @Test
     fun generatedQuestionsHaveValidChoicesAndMetadataInAllLanguages() {
         for (lang in Lang.values()) {
             for (subject in Subject.values()) {
