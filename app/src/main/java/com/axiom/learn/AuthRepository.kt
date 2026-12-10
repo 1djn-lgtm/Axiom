@@ -45,7 +45,7 @@ internal fun syncAxiomProfile(
     displayName: String = "",
     avatarId: String = "alex"
 ): Task<Void>? {
-    val user = auth?.currentUser ?: return null
+    val user = auth?.currentUser?.takeIf { !it.isAnonymous } ?: return null
     val profile = mutableMapOf<String, Any>(
         "xp" to xp,
         "lessonsDone" to lessonsDone,
