@@ -3,6 +3,7 @@ extends Control
 const AlexAvatarTexture = preload("res://assets/axiom_avatar_alex.webp")
 const RinaAvatarTexture = preload("res://assets/axiom_avatar_rina.webp")
 const LearningEngine = preload("res://scripts/learning_engine.gd")
+const FirebaseClient = preload("res://scripts/firebase_client.gd")
 
 const NAVY := Color("#17102F")
 const PURPLE := Color("#8C4BFF")
@@ -34,11 +35,21 @@ var physics_review_button: Button
 var skill_memory: Dictionary = {}
 var active_review_only := false
 var avatar_is_rina := false
+var profile_name := ""
+var streak := 0
+var language_code := "RU"
+var animations_enabled := true
+var cloud_client: Node
+var profile_avatar_button: TextureButton
+var profile_name_label: Label
 
 func _ready() -> void:
+    cloud_client = FirebaseClient.new()
+    add_child(cloud_client)
     _load_progress()
     _build_ui()
     _refresh_stats()
+    _refresh_profile_header()
 
 func _build_ui() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -193,27 +204,21 @@ func _build_ui() -> void:
     notification.pressed.connect(func(): status_label.text = "Уведомлений пока нет.")
     top_row.add_child(notification)
 
-    var avatar := TextureButton.new()
-    avatar.texture_normal = AlexAvatarTexture
-    avatar.texture_pressed = RinaAvatarTexture
-    avatar.ignore_texture_size = true
-    avatar.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_COVERED
-    avatar.custom_minimum_size = Vector2(46, 46)
-    avatar.pressed.connect(func():
-        avatar_is_rina = not avatar_is_rina
-        avatar.texture_normal = RinaAvatarTexture if avatar_is_rina else AlexAvatarTexture
-        status_label.text = "Аватар профиля: Рина." if avatar_is_rina else "Аватар профиля: Алекс."
-    )
-    top_row.add_child(avatar)
+    profile_avatar_button = TextureButton.new()
+    profile_avatar_button.ignore_texture_size = true
+    profile_avatar_button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_COVERED
+    profile_avatar_button.custom_minimum_size = Vector2(46, 46)
+    profile_avatar_button.pressed.connect(_show_account_popup)
+    top_row.add_child(profile_avatar_button)
 
     var profile_copy := VBoxContainer.new()
     profile_copy.add_theme_constant_override("separation", 1)
     top_row.add_child(profile_copy)
-    var profile_name := Label.new()
-    profile_name.text = "Мой профиль"
-    profile_name.add_theme_color_override("font_color", Color.WHITE)
-    profile_name.add_theme_font_size_override("font_size", 13)
-    profile_copy.add_child(profile_name)
+    profile_name_label = Label.new()
+    profile_name_label.text = "Мой профиль"
+    profile_name_label.add_theme_color_override("font_color", Color.WHITE)
+    profile_name_label.add_theme_font_size_override("font_size", 13)
+    profile_copy.add_child(profile_name_label)
     var profile_role := Label.new()
     profile_role.text = "Ученик"
     profile_role.add_theme_color_override("font_color", MUTED)
@@ -308,9 +313,10 @@ func _build_ui() -> void:
         character.clip_contents = true
         hero_characters.add_child(character)
         character.pivot_offset = Vector2(105, 135)
-        var character_tween := create_tween().set_loops()
-        character_tween.tween_property(character, "scale", Vector2(1.025, 1.025), 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-        character_tween.tween_property(character, "scale", Vector2.ONE, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        if animations_enabled:
+            var character_tween := create_tween().set_loops()
+            character_tween.tween_property(character, "scale", Vector2(1.025, 1.025), 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+            character_tween.tween_property(character, "scale", Vector2.ONE, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
     var progress_panel := PanelContainer.new()
     progress_panel.custom_minimum_size = Vector2(205, 0)
@@ -432,6 +438,218 @@ func _build_ui() -> void:
     status_label.add_theme_font_size_override("font_size", 11)
     content.add_child(status_label)
 
+func _show_account_popup() -> void:
+    var ui := _make_popup("Аккаунт Axiom", 620, 720)
+    var box: VBoxContainer = ui.content
+    var configured := cloud_client != null and cloud_client.is_configured()
+    var signed_in := cloud_client != null and cloud_client.has_email_account()
+
+    box.add_child(_popup_label(
+        "Прогресс синхронизируется с Android через Firebase." if configured else "Гостевой режим работает локально. Для облачных аккаунтов добавь Firebase API key и Project ID в engine/firebase_config.cfg.",
+        MUTED,
+        11
+    ))
+
+    var identity := HBoxContainer.new()
+    identity.add_theme_constant_override("separation", 12)
+    var avatar := TextureRect.new()
+    avatar.texture = RinaAvatarTexture if avatar_is_rina else AlexAvatarTexture
+    avatar.custom_minimum_size = Vector2(68, 68)
+    avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    identity.add_child(avatar)
+    var identity_copy := VBoxContainer.new()
+    identity_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    identity_copy.add_child(_popup_label(
+        str(cloud_client.user_email) if signed_in else "Гостевой профиль",
+        Color.WHITE,
+        14
+    ))
+    identity_copy.add_child(_popup_label(
+        "Почта подтверждена" if signed_in and cloud_client.email_verified else ("Проверь почту для подтверждения." if signed_in else "Создай аккаунт или войди, чтобы загрузить прогресс."),
+        MUTED,
+        10
+    ))
+    identity.add_child(identity_copy)
+    box.add_child(identity)
+
+    var profile_caption := _popup_label("Имя профиля", PURPLE_LIGHT, 10)
+    box.add_child(profile_caption)
+    var name_input := LineEdit.new()
+    name_input.placeholder_text = "Как к тебе обращаться?"
+    name_input.text = profile_name
+    name_input.max_length = 24
+    box.add_child(name_input)
+
+    var avatar_row := HBoxContainer.new()
+    avatar_row.add_theme_constant_override("separation", 8)
+    var alex_button := _action_button("Алекс", Color("#352052"))
+    alex_button.pressed.connect(func():
+        avatar_is_rina = false
+        avatar.texture = AlexAvatarTexture
+        _save_progress()
+    )
+    avatar_row.add_child(alex_button)
+    var rina_button := _action_button("Рина", Color("#352052"))
+    rina_button.pressed.connect(func():
+        avatar_is_rina = true
+        avatar.texture = RinaAvatarTexture
+        _save_progress()
+    )
+    avatar_row.add_child(rina_button)
+    box.add_child(avatar_row)
+
+    var email_input := LineEdit.new()
+    email_input.placeholder_text = "Электронная почта"
+    email_input.keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+    if signed_in:
+        email_input.text = cloud_client.user_email
+        email_input.editable = false
+    box.add_child(email_input)
+
+    var password_input := LineEdit.new()
+    password_input.placeholder_text = "Пароль (не менее 6 символов)"
+    password_input.secret = true
+    box.add_child(password_input)
+
+    var message := _popup_label("", Color("#F0D8FF"), 11)
+    box.add_child(message)
+
+    var save_profile := _action_button("Сохранить профиль", PURPLE)
+    save_profile.pressed.connect(func():
+        profile_name = name_input.text.strip_edges().substr(0, 24)
+        _save_progress()
+        if cloud_client.is_authenticated():
+            call_deferred("_sync_cloud_profile")
+        message.text = "Профиль сохранён."
+    )
+    box.add_child(save_profile)
+
+    var sign_in_button := _action_button("Войти", Color("#362354"))
+    sign_in_button.disabled = not configured or signed_in
+    sign_in_button.pressed.connect(func(): _account_sign_in(email_input.text, password_input.text, message))
+    box.add_child(sign_in_button)
+
+    var create_button := _action_button("Создать аккаунт / привязать почту", PURPLE)
+    create_button.disabled = not configured or signed_in
+    create_button.pressed.connect(func(): _account_create(email_input.text, password_input.text, name_input.text, message))
+    box.add_child(create_button)
+
+    var reset_button := _action_button("Забыли пароль? Отправить ссылку", Color("#302047"))
+    reset_button.disabled = not configured or signed_in
+    reset_button.pressed.connect(func(): _account_reset_password(email_input.text, message))
+    box.add_child(reset_button)
+
+    if signed_in and not cloud_client.email_verified:
+        var verify_button := _action_button("Отправить письмо подтверждения", Color("#302047"))
+        verify_button.pressed.connect(func(): _account_send_verification(message))
+        box.add_child(verify_button)
+
+    if signed_in:
+        var sync_button := _action_button("Синхронизировать сейчас", Color("#1C3048"))
+        sync_button.pressed.connect(func(): _sync_cloud_profile())
+        box.add_child(sync_button)
+        var sign_out_button := _action_button("Выйти из аккаунта", Color("#3A263A"))
+        sign_out_button.pressed.connect(func():
+            cloud_client.sign_out()
+            _load_guest_progress()
+            message.text = "Вы вышли. Гостевой профиль снова активен."
+            sign_in_button.disabled = not configured
+            create_button.disabled = not configured
+            reset_button.disabled = not configured
+            email_input.editable = true
+            email_input.text = ""
+            password_input.text = ""
+        )
+        box.add_child(sign_out_button)
+        var delete_button := _action_button("Удалить аккаунт", Color("#582834"))
+        delete_button.pressed.connect(func(): _account_delete(message))
+        box.add_child(delete_button)
+
+    var close_button := _action_button("Готово", Color("#24183D"))
+    close_button.pressed.connect(func(): ui.popup.hide())
+    box.add_child(close_button)
+
+func _account_sign_in(email: String, password: String, message: Label) -> void:
+    message.text = "Входим в аккаунт…"
+    var response: Dictionary = await cloud_client.sign_in(email, password)
+    if not response.ok:
+        message.text = str(response.get("error", "Не удалось войти."))
+        return
+    var remote: Dictionary = await cloud_client.load_profile()
+    if not remote.ok:
+        message.text = "Вход выполнен, но облачный профиль пока недоступен: " + str(remote.get("error", ""))
+        return
+    if bool(remote.get("exists", false)):
+        var profile: Dictionary = remote.get("profile", {})
+        xp = int(profile.get("xp", 0))
+        completed = int(profile.get("lessonsDone", 0))
+        streak = int(profile.get("streak", 0))
+        language_code = str(profile.get("language", "RU"))
+        profile_name = str(profile.get("displayName", ""))
+        avatar_is_rina = str(profile.get("avatarId", "alex")) == "rina"
+        var remote_state: Variant = JSON.parse_string(str(profile.get("desktopSkillState", "{}")))
+        skill_memory = remote_state if remote_state is Dictionary else {}
+    else:
+        xp = 0
+        completed = 0
+        streak = 0
+        skill_memory = {}
+        profile_name = ""
+        avatar_is_rina = false
+    _save_progress()
+    message.text = "Аккаунт подключён. Облачный прогресс загружен."
+    _refresh_stats()
+    _refresh_profile_header()
+
+func _account_create(email: String, password: String, display_name: String, message: Label) -> void:
+    message.text = "Создаём аккаунт…"
+    var response: Dictionary = await cloud_client.create_account(email, password)
+    if not response.ok:
+        message.text = str(response.get("error", "Не удалось создать аккаунт."))
+        return
+    profile_name = display_name.strip_edges().substr(0, 24)
+    _save_progress()
+    var verification: Dictionary = await cloud_client.send_verification_email()
+    var sync: Dictionary = await cloud_client.sync_profile(
+        xp,
+        completed,
+        streak,
+        language_code,
+        profile_name,
+        "rina" if avatar_is_rina else "alex",
+        JSON.stringify(skill_memory)
+    )
+    if not sync.ok:
+        message.text = "Аккаунт создан, но синхронизация не завершилась: " + str(sync.get("error", ""))
+    elif verification.ok:
+        message.text = "Аккаунт создан. Письмо подтверждения отправлено."
+    else:
+        message.text = "Аккаунт создан. Не удалось отправить письмо подтверждения: " + str(verification.get("error", ""))
+
+func _account_reset_password(email: String, message: Label) -> void:
+    message.text = "Отправляем ссылку…"
+    var response: Dictionary = await cloud_client.send_password_reset(email)
+    message.text = "Ссылка для сброса пароля отправлена." if response.ok else str(response.get("error", "Не удалось отправить ссылку."))
+
+func _account_send_verification(message: Label) -> void:
+    message.text = "Отправляем письмо…"
+    var response: Dictionary = await cloud_client.send_verification_email()
+    message.text = "Письмо подтверждения отправлено." if response.ok else str(response.get("error", "Не удалось отправить письмо."))
+
+func _account_delete(message: Label) -> void:
+    message.text = "Удаляем аккаунт и облачный профиль…"
+    var response: Dictionary = await cloud_client.delete_account()
+    if not response.ok:
+        message.text = str(response.get("error", "Не удалось удалить аккаунт. Повтори вход и попробуй снова."))
+        return
+    var cache_path := ProjectSettings.globalize_path("user://axiom_account_" + cloud_client.user_id + ".cfg")
+    if FileAccess.file_exists(cache_path):
+        DirAccess.remove_absolute(cache_path)
+    cloud_client.sign_out()
+    _load_guest_progress()
+    message.text = "Аккаунт и облачный профиль удалены."
+
 func _nav_button(caption: String, section: String, selected: bool = false) -> Button:
     var button := Button.new()
     button.text = caption
@@ -449,19 +667,145 @@ func _show_section(section: String) -> void:
         "home":
             status_label.text = "Главная · продолжай учиться каждый день."
         "lessons":
-            _start_lesson("Mathematics")
+            _show_lessons_popup()
         "progress":
-            status_label.text = "Прогресс · %d XP · %d завершённых уроков." % [xp, completed]
+            _show_progress_popup()
         "awards":
-            status_label.text = "Достижения · новые награды появятся по мере занятий."
+            _show_achievements_popup()
         "profile":
-            status_label.text = "Профиль ученика · локальный режим."
+            _show_account_popup()
         "settings":
-            status_label.text = "Настройки · звук и тема будут добавлены в следующем обновлении."
+            _show_settings_popup()
         "support":
-            status_label.text = "Поддержка · напиши нам, если нужна помощь."
+            _show_support_popup()
         _:
             status_label.text = "Добро пожаловать в Axiom."
+
+func _make_popup(title: String, width: int = 560, height: int = 500) -> Dictionary:
+    var popup := PopupPanel.new()
+    popup.min_size = Vector2i(width, height)
+    popup.transient = true
+    popup.close_requested.connect(func(): popup.hide())
+    add_child(popup)
+
+    var margin := MarginContainer.new()
+    margin.add_theme_constant_override("margin_left", 24)
+    margin.add_theme_constant_override("margin_right", 24)
+    margin.add_theme_constant_override("margin_top", 22)
+    margin.add_theme_constant_override("margin_bottom", 22)
+    popup.add_child(margin)
+
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 11)
+    margin.add_child(column)
+
+    var heading := Label.new()
+    heading.text = title
+    heading.add_theme_color_override("font_color", Color.WHITE)
+    heading.add_theme_font_size_override("font_size", 23)
+    column.add_child(heading)
+    popup.popup_centered()
+    return {"popup": popup, "content": column}
+
+func _popup_label(text_value: String, color: Color = MUTED, size: int = 12) -> Label:
+    var label := Label.new()
+    label.text = text_value
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    label.add_theme_color_override("font_color", color)
+    label.add_theme_font_size_override("font_size", size)
+    return label
+
+func _show_lessons_popup() -> void:
+    var ui := _make_popup("Мои занятия", 540, 360)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label("Выбери предмет, чтобы продолжить обучение.", MUTED, 12))
+    var math := _action_button("∑   Математика · начать урок", PURPLE)
+    math.pressed.connect(func():
+        ui.popup.hide()
+        _start_lesson("Mathematics")
+    )
+    box.add_child(math)
+    var physics := _action_button("⚛   Физика · начать урок", Color("#258DBE"))
+    physics.pressed.connect(func():
+        ui.popup.hide()
+        _start_lesson("Physics")
+    )
+    box.add_child(physics)
+    var math_review := _action_button("↻   Повторить ошибки по математике", Color("#302047"))
+    math_review.disabled = LearningEngine.pending_count(skill_memory, "Mathematics") == 0
+    math_review.pressed.connect(func():
+        ui.popup.hide()
+        _start_lesson("Mathematics", true)
+    )
+    box.add_child(math_review)
+    var physics_review := _action_button("↻   Повторить ошибки по физике", Color("#1C3048"))
+    physics_review.disabled = LearningEngine.pending_count(skill_memory, "Physics") == 0
+    physics_review.pressed.connect(func():
+        ui.popup.hide()
+        _start_lesson("Physics", true)
+    )
+    box.add_child(physics_review)
+
+func _show_progress_popup() -> void:
+    var ui := _make_popup("Твой прогресс", 570, 470)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label("Локальная статистика и прогресс облачного аккаунта.", MUTED, 12))
+    box.add_child(_stat_card("⚡ XP", str(xp)))
+    box.add_child(_stat_card("📚 УРОКИ", str(completed)))
+    box.add_child(_popup_label("Математика · ошибок к повторению: %d" % LearningEngine.pending_count(skill_memory, "Mathematics"), Color.WHITE, 13))
+    box.add_child(_popup_label("Физика · ошибок к повторению: %d" % LearningEngine.pending_count(skill_memory, "Physics"), Color.WHITE, 13))
+    box.add_child(_popup_label("Успешные ответы: %d из %d в последнем раунде." % [correct_answers, active_questions.size()], MUTED, 11))
+
+func _show_achievements_popup() -> void:
+    var ui := _make_popup("Достижения", 560, 500)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label("Награды открываются по мере твоего обучения.", MUTED, 12))
+    var achievements := [
+        ["🌟  Первый шаг", completed >= 1, "Заверши первый урок"],
+        ["⚡  Искра знаний", xp >= 20, "Набери 20 XP"],
+        ["🏅  Уверенный старт", completed >= 5, "Заверши 5 уроков"],
+        ["💎  Сильный результат", xp >= 250, "Набери 250 XP"],
+        ["👑  Мастер Axiom", completed >= 25, "Заверши 25 уроков"]
+    ]
+    for item in achievements:
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", 10)
+        var icon_label := _popup_label(str(item[0]), GOLD if bool(item[1]) else MUTED, 14)
+        icon_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(icon_label)
+        row.add_child(_popup_label("ОТКРЫТО" if bool(item[1]) else "ЗАКРЫТО", Color("#9BE66F") if bool(item[1]) else MUTED, 10))
+        box.add_child(row)
+        box.add_child(_popup_label(str(item[2]), MUTED, 10))
+
+func _show_settings_popup() -> void:
+    var ui := _make_popup("Настройки", 560, 360)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label("Визуальные эффекты и поведение приложения.", MUTED, 12))
+    var motion := CheckButton.new()
+    motion.text = "Плавные анимации персонажей и карточек"
+    motion.button_pressed = animations_enabled
+    motion.add_theme_color_override("font_color", Color.WHITE)
+    motion.toggled.connect(func(enabled: bool):
+        animations_enabled = enabled
+        _save_progress()
+        status_label.text = "Анимации включены." if enabled else "Анимации отключены."
+    )
+    box.add_child(motion)
+    box.add_child(_popup_label("Локальный прогресс хранится на этом компьютере. Вход в Axiom связывает его с облачным профилем.", MUTED, 11))
+
+func _show_support_popup() -> void:
+    var ui := _make_popup("Поддержка Axiom", 560, 300)
+    var box: VBoxContainer = ui.content
+    box.add_child(_popup_label("Нашёл ошибку или хочешь предложить улучшение? Открой раздел Issues в репозитории Axiom.", MUTED, 12))
+    var issues := _action_button("Открыть поддержку GitHub", PURPLE)
+    issues.pressed.connect(func(): OS.shell_open("https://github.com/1djn-lgtm/Axiom/issues"))
+    box.add_child(issues)
+
+func _refresh_profile_header() -> void:
+    if is_instance_valid(profile_avatar_button):
+        profile_avatar_button.texture_normal = RinaAvatarTexture if avatar_is_rina else AlexAvatarTexture
+    if is_instance_valid(profile_name_label):
+        profile_name_label.text = profile_name if not profile_name.is_empty() else "Мой профиль"
 
 func _quick_card(symbol: String, title: String, subtitle: String, section: String) -> Control:
     var panel := PanelContainer.new()
@@ -643,6 +987,7 @@ func _next_question() -> void:
         _refresh_stats()
         status_label.text = "Раунд завершён · %d / %d верно · +%d XP" % [correct_answers, active_questions.size(), correct_answers * 10]
         quest_popup.hide()
+        call_deferred("_sync_cloud_profile")
         return
     _show_question()
 
@@ -662,20 +1007,70 @@ func _refresh_stats() -> void:
         physics_review_button.text = "⚛  Повторить физику (%d)" % physics_count
         physics_review_button.disabled = physics_count == 0
 
+func _progress_path() -> String:
+    if cloud_client != null and cloud_client.is_authenticated():
+        return "user://axiom_account_" + str(cloud_client.user_id) + ".cfg"
+    return "user://axiom_progress.cfg"
+
 func _load_progress() -> void:
     var config := ConfigFile.new()
     if config.load("user://axiom_progress.cfg") == OK:
         xp = int(config.get_value("progress", "xp", 0))
         completed = int(config.get_value("progress", "completed", 0))
+        streak = int(config.get_value("progress", "streak", 0))
         skill_memory = config.get_value("learning", "skills", {})
+        profile_name = str(config.get_value("profile", "display_name", ""))
+        avatar_is_rina = str(config.get_value("profile", "avatar_id", "alex")) == "rina"
+        animations_enabled = bool(config.get_value("settings", "animations_enabled", true))
+        language_code = str(config.get_value("settings", "language", "RU"))
+
+func _load_guest_progress() -> void:
+    var config := ConfigFile.new()
+    if config.load("user://axiom_progress.cfg") == OK:
+        xp = int(config.get_value("progress", "xp", 0))
+        completed = int(config.get_value("progress", "completed", 0))
+        streak = int(config.get_value("progress", "streak", 0))
+        skill_memory = config.get_value("learning", "skills", {})
+        profile_name = str(config.get_value("profile", "display_name", ""))
+        avatar_is_rina = str(config.get_value("profile", "avatar_id", "alex")) == "rina"
+    else:
+        xp = 0
+        completed = 0
+        streak = 0
+        skill_memory = {}
+        profile_name = ""
+        avatar_is_rina = false
+    _refresh_stats()
+    _refresh_profile_header()
 
 func _save_progress() -> void:
     var config := ConfigFile.new()
     config.set_value("progress", "xp", xp)
     config.set_value("progress", "completed", completed)
+    config.set_value("progress", "streak", streak)
     config.set_value("learning", "skills", skill_memory)
-    config.save("user://axiom_progress.cfg")
+    config.set_value("profile", "display_name", profile_name)
+    config.set_value("profile", "avatar_id", "rina" if avatar_is_rina else "alex")
+    config.set_value("settings", "animations_enabled", animations_enabled)
+    config.set_value("settings", "language", language_code)
+    config.save(_progress_path())
     _refresh_stats()
+    _refresh_profile_header()
+
+func _sync_cloud_profile() -> void:
+    if cloud_client == null or not cloud_client.is_authenticated():
+        return
+    var response: Dictionary = await cloud_client.sync_profile(
+        xp,
+        completed,
+        streak,
+        language_code,
+        profile_name,
+        "rina" if avatar_is_rina else "alex",
+        JSON.stringify(skill_memory)
+    )
+    if not response.ok:
+        status_label.text = "Облачная синхронизация: " + str(response.get("error", "ошибка"))
 
 func _math_questions() -> Array[Dictionary]:
     return [
