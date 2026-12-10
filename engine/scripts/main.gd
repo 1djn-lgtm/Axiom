@@ -229,12 +229,17 @@ func _build_ui() -> void:
     notification.pressed.connect(func(): status_label.text = "Уведомлений пока нет.")
     top_row.add_child(notification)
 
-    var avatar := TextureRect.new()
-    avatar.texture = AlexAvatarTexture
-    avatar.custom_minimum_size = Vector2(44, 44)
-    avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    avatar.clip_contents = true
+    var avatar := TextureButton.new()
+    avatar.texture_normal = AlexAvatarTexture
+    avatar.texture_pressed = RinaAvatarTexture
+    avatar.ignore_texture_size = true
+    avatar.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_COVERED
+    avatar.custom_minimum_size = Vector2(46, 46)
+    avatar.pressed.connect(func():
+        avatar_is_rina = not avatar_is_rina
+        avatar.texture_normal = RinaAvatarTexture if avatar_is_rina else AlexAvatarTexture
+        status_label.text = "Аватар профиля: Рина." if avatar_is_rina else "Аватар профиля: Алекс."
+    )
     top_row.add_child(avatar)
 
     var profile_copy := VBoxContainer.new()
