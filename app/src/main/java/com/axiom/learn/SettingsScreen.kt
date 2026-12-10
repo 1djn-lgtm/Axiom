@@ -56,7 +56,7 @@ internal data class AxiomSettings(
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val animationsEnabled: Boolean = true,
-    val darkTheme: Boolean = false,
+    val darkTheme: Boolean = true,
     val dailyReminderEnabled: Boolean = false,
     val reminderHour: Int = 19,
     val reminderMinute: Int = 0,
