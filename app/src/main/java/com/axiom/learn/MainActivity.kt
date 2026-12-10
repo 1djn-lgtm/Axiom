@@ -880,7 +880,7 @@ class MainActivity : ComponentActivity() {
                         ) },
                         text = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("+100 XP", color = AxiomGreenDark, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                                Text("+${activeQuestions.size * 10} XP", color = AxiomGreenDark, fontSize = 25.sp, fontWeight = FontWeight.Black)
                                 Text(
                                     if (activeIsHomework) tr(language, "Ты выполнил расширенный набор из 15 заданий по своей учебной программе.", "You completed an extended 15-task set tailored to your study profile.", "你已完成根据学习档案生成的 15 道扩展练习。")
                                     else tr(language, "Алекс и Рина гордятся тобой. Ещё один шаг к большой цели!", "Alex and Rina are proud of you. One more step toward your goal!", "Alex 和 Rina 为你感到骄傲！你又向目标迈进了一步！"),
