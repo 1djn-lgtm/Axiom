@@ -119,7 +119,7 @@ internal object LearningEngine {
                     isMistake = false
                 )
             }
-            previousCard?.isMistake == true -> {
+            previousCard != null && previousCard.isMistake -> {
                 // A correct immediate retry does not erase the scheduled mistake review.
                 previousCard
             }
