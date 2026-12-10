@@ -110,6 +110,34 @@ class LearningEngineTest {
     }
 
     @Test
+    fun differentCurriculaKeepSeparateSkillHistory() {
+        val russian = QuestionBank.build(Lang.RU, Subject.MATH, 5).first()
+        val romanian = QuestionBank.build(
+            Lang.RU, Subject.MATH, 5,
+            curriculumCode = "RO",
+            curriculumGrade = 5,
+            examGoal = "BAC",
+            institutionType = "SCHOOL"
+        ).first()
+
+        assertEquals(russian.topic, romanian.topic)
+        val russianKey = LearningEngine.skillKey(Subject.MATH, russian)
+        val romanianKey = LearningEngine.skillKey(Subject.MATH, romanian)
+        assertTrue(russianKey != romanianKey)
+
+        var state = emptyMap<String, SkillMemory>()
+        state = LearningEngine.recordAnswer(state, Subject.MATH, russian, false, 1_000L)
+        state = LearningEngine.recordAnswer(state, Subject.MATH, romanian, false, 2_000L)
+
+        assertEquals(2, LearningEngine.pendingReviewCount(state, Subject.MATH))
+        val restored = LearningEngine.deserialize(LearningEngine.serialize(state))
+        assertEquals(2, LearningEngine.pendingReviewCount(restored, Subject.MATH))
+        val reviews = LearningEngine.buildReviewSession(Lang.EN, Subject.MATH, restored, count = 10)
+        assertEquals(2, reviews.size)
+        assertEquals(setOf("RU", "RO"), reviews.map { it.curriculumCode }.toSet())
+    }
+
+    @Test
     fun reviewRestoresTheSameTaskAcrossLanguagesAndCurricula() {
         val russian = QuestionBank.build(
             Lang.RU, Subject.MATH, 5,
