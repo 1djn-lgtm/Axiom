@@ -40,23 +40,25 @@ internal fun syncAxiomProfile(
     lessonsDone: Int,
     language: String,
     streak: Int,
-    skillState: String = ""
+    skillState: String = "",
+    displayName: String = ""
 ) {
     val user = auth?.currentUser ?: return
+    val profile = mutableMapOf<String, Any>(
+        "xp" to xp,
+        "lessonsDone" to lessonsDone,
+        "language" to language,
+        "streak" to streak,
+        "skillState" to skillState,
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+    displayName.trim().take(24).takeIf { it.isNotBlank() }?.let {
+        profile["displayName"] = it
+    }
     FirebaseFirestore.getInstance(auth.app)
         .collection("users")
         .document(user.uid)
-        .set(
-            mapOf(
-                "xp" to xp,
-                "lessonsDone" to lessonsDone,
-                "language" to language,
-                "streak" to streak,
-                "skillState" to skillState,
-                "updatedAt" to FieldValue.serverTimestamp()
-            ),
-            SetOptions.merge()
-        )
+        .set(profile, SetOptions.merge())
 }
 
 internal fun linkAxiomGuestToEmail(auth: FirebaseAuth, email: String, password: String) =
