@@ -194,7 +194,7 @@ class MainActivity : ComponentActivity() {
             var dailyDone by remember { mutableIntStateOf(0) }
             var guestId by remember { mutableStateOf("") }
             var profileName by remember { mutableStateOf("") }
-            var avatarId by remember { mutableStateOf("finn") }
+            var avatarId by remember { mutableStateOf("alex") }
             var showAccountInfo by remember { mutableStateOf(false) }
             var showLessonComplete by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
@@ -271,7 +271,7 @@ class MainActivity : ComponentActivity() {
             }
 
             fun updateAvatar(id: String) {
-                val safeId = if (id in setOf("finn", "nova", "orbit")) id else "finn"
+                val safeId = if (id in setOf("alex", "rina")) id else "alex"
                 avatarId = safeId
                 scope.launch {
                     applicationContext.axiomStore.edit { prefs -> prefs[AVATAR_KEY] = safeId }
@@ -359,7 +359,7 @@ class MainActivity : ComponentActivity() {
                     AxiomAnimationsEnabled = appSettings.animationsEnabled
                     guestId = prefs[GUEST_ID_KEY] ?: ""
                     profileName = prefs[PROFILE_NAME_KEY].orEmpty()
-                    avatarId = prefs[AVATAR_KEY]?.takeIf { it in setOf("finn", "nova", "orbit") } ?: "finn"
+                    avatarId = prefs[AVATAR_KEY]?.takeIf { it in setOf("alex", "rina") } ?: "alex"
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
                         "EN" -> Lang.EN
@@ -624,11 +624,10 @@ class MainActivity : ComponentActivity() {
                         icon = {
                             Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
                                 AxiomConfetti(Modifier.fillMaxSize(), animationsEnabled = appSettings.animationsEnabled)
-                                AxiomMascot(
+                                AxiomHero(
                                     Modifier.size(112.dp),
-                                    owl = avatarId == "nova",
-                                    orbit = avatarId == "orbit",
-                                    mood = AxiomMascotMood.CELEBRATE,
+                                    female = avatarId == "rina",
+                                    mood = AxiomHeroMood.CELEBRATE,
                                     animationsEnabled = appSettings.animationsEnabled
                                 )
                             }
@@ -637,7 +636,7 @@ class MainActivity : ComponentActivity() {
                         text = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("+100 XP", color = AxiomGreenDark, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                                Text(tr(language, "Финн гордится тобой. Ещё один шаг к большой цели!", "Finn is proud of you. One more step toward your goal!", "Finn 为你感到骄傲！你又向目标迈进了一步！"), color = AxiomMuted, textAlign = TextAlign.Center)
+                                Text(tr(language, "Финн гордится тобой. Ещё один шаг к большой цели!", "Alex and Rina are proud of you. One more step toward your goal!", "Alex 和 Rina 为你感到骄傲！你又向目标迈进了一步！"), color = AxiomMuted, textAlign = TextAlign.Center)
                             }
                         },
                         confirmButton = {
@@ -661,10 +660,10 @@ class MainActivity : ComponentActivity() {
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    AxiomMascot(
+                                    AxiomHero(
                                         Modifier.size(72.dp),
-                                        owl = isSignedIn,
-                                        mood = if (isSignedIn) AxiomMascotMood.CELEBRATE else AxiomMascotMood.THINKING
+                                        female = avatarId == "rina",
+                                        mood = if (isSignedIn) AxiomHeroMood.CELEBRATE else AxiomHeroMood.THINKING
                                     )
                                     Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(
@@ -1077,7 +1076,7 @@ private fun PathScreen(
                         tr(lang, "РОССИЯ • ФГОС НОО / ООО / СОО • ОГЭ / ЕГЭ 2027", "RUSSIA • FGOS • OGE / EGE 2027", "俄罗斯课程路线 • OGE / EGE 2027"),
                         color = Color(0xFFB7F5E5), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp
                     )
-                    AxiomMascot(Modifier.align(Alignment.End).size(112.dp), owl = false)
+                    AxiomHero(Modifier.align(Alignment.End).size(112.dp), female = false)
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         HeroStat("⚡", "$xp XP")
                         HeroStat("🔥", tr(lang, "серия: $streak дн.", "$streak-day streak", "连续 $streak 天"))
@@ -1099,7 +1098,7 @@ private fun PathScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AxiomMascot(Modifier.size(54.dp), owl = true)
+                    AxiomHero(Modifier.size(54.dp), female = true)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(tr(lang, "Умная система обучения", "Adaptive learning engine", "自适应学习系统"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                         Text(
@@ -1362,7 +1361,7 @@ private fun PracticeScreen(lang: Lang, grade: Int, mathMistakes: Int, physicsMis
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AxiomMascot(Modifier.size(58.dp), owl = true)
+                        AxiomHero(Modifier.size(58.dp), female = true)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(tr(lang, "Вернись к сложным задачам", "Bring back the tricky questions", "重新练习难题"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
@@ -1506,11 +1505,10 @@ private fun ProfileScreen(
                             color = Color(0xFFD7E7F3), fontSize = 11.sp, lineHeight = 16.sp
                         )
                     }
-                    AxiomMascot(
+                    AxiomHero(
                         Modifier.size(112.dp),
-                        owl = avatarId == "nova",
-                        orbit = avatarId == "orbit",
-                        mood = AxiomMascotMood.CELEBRATE
+                        female = avatarId == "rina",
+                        mood = AxiomHeroMood.CELEBRATE
                     )
                 }
                 Row(
@@ -1531,10 +1529,9 @@ private fun ProfileScreen(
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AxiomMascot(
+                        AxiomHero(
                             Modifier.size(62.dp),
-                            owl = avatarId == "nova",
-                            orbit = avatarId == "orbit"
+                            female = avatarId == "rina"
                         )
                         Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(accountLabel, color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
@@ -1572,7 +1569,7 @@ private fun ProfileScreen(
                             Text(tr(lang, "Язык приложения", "App language", "应用语言"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                             Text(tr(lang, "Выбери язык интерфейса и заданий", "Choose the interface and lesson language", "选择界面和课程语言"), color = AxiomMuted, fontSize = 10.sp)
                         }
-                        AxiomMascot(Modifier.size(54.dp), orbit = true)
+                        AxiomHero(Modifier.size(54.dp), female = false)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(Lang.RU to "Русский", Lang.EN to "English", Lang.ZH to "中文").forEach { (item, label) ->
@@ -1615,10 +1612,10 @@ private fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = currentPalette.surface)
             ) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AxiomMascot(Modifier.size(55.dp), owl = true, mood = AxiomMascotMood.CELEBRATE)
+                    AxiomHero(Modifier.size(55.dp), female = true, mood = AxiomHeroMood.CELEBRATE)
                     Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(tr(lang, "Axiom • версия 0.5.0", "Axiom • version 0.5.0", "Axiom • 版本 0.5.0"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(tr(lang, "Математика и физика с Финном, Новой и Орбитом.", "Mathematics and physics with Finn, Nova and Orbit.", "与 Finn、Nova 和 Orbit 一起探索数学与物理。"), color = AxiomMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                        Text(tr(lang, "Математика и физика с Алексом и Риной.", "Mathematics and physics with Alex and Rina.", "与 Alex 和 Rina 一起探索数学与物理。"), color = AxiomMuted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
             }
@@ -1736,10 +1733,10 @@ private fun LessonScreen(
                 shape = RoundedCornerShape(17.dp)
             ) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AxiomMascot(
+                    AxiomHero(
                         Modifier.size(66.dp),
-                        owl = !correct,
-                        mood = if (correct) AxiomMascotMood.CELEBRATE else AxiomMascotMood.THINKING,
+                        female = !correct,
+                        mood = if (correct) AxiomHeroMood.CELEBRATE else AxiomHeroMood.THINKING,
                         animationsEnabled = animationsEnabled
                     )
                     Spacer(Modifier.width(10.dp))
