@@ -7,11 +7,11 @@
 - English
 - Simplified Chinese
 
-## Android app (0.6.0)
+## Android app (0.7.0)
 - Kotlin + Jetpack Compose interface with a dark violet Axiom visual theme.
 - Two anime-style human characters, Alex and Rina, shared across the profile, mobile lessons and Windows dashboard.
-- Learning path, practice arena, achievements, profile and grade selector.
-- Russian school routes: grades 1–4 (НОО), 5–9 (ООО), 10–11 (СОО); OGE/EGE 2027 preparation categories.
+- Learning path, practice arena, achievements, profile and an education profile for school, lyceum, college, university, tutoring or home study.
+- Education profiles: Russia, Romania or international; school class / preparatory grade, college or university course, institution name, study direction, language and country-specific goal (OGE/EGE, Bacalaureat or IB).
 - Adaptive lesson selection and per-skill difficulty tracking.
 - Mistake review with spaced repetition and local-first guest progress.
 - XP, daily goal, streak, language and learning history stored locally.
@@ -25,14 +25,14 @@ Android contains a native Kotlin learning engine integrated into the APK. Per sk
 Both clients keep their learning-engine state locally and sync a shared account summary through Firestore when Firebase is configured. Android stores its skill state in \`skillState\`; Windows stores its separate GDScript state in \`desktopSkillState\` so the two formats do not overwrite each other. XP, completed lesson count, streak, language, display name and avatar are shared. Counter merging uses the higher saved value; it is not a full event-by-event conflict resolver. The Godot runtime is a separate Windows client and is not embedded into the Android APK.
 
 ## Structured task bank
-The current Android generator creates **700 parameterized tasks per subject**: 50 tasks for each of 14 pathways (grades 1–11, college, university and olympiad). Each task has:
+The current Android generator creates **840 parameterized tasks per subject**: 60 tasks for each of 14 pathways (grades 1–11, college, university and olympiad), including applied word problems in mathematics and lab-style problems in physics. A separate homework mode generates 15 questions on Android and 10 on Windows for the selected education profile. Each task has:
 - grade/pathway, topic and skill tags;
 - difficulty level and estimated time;
 - explanation in Russian, English and Simplified Chinese;
 - misconception tags;
 - Russian school / OGE / EGE route tags.
 
-The Russian route metadata is documented in [docs/RUSSIA_CURRICULUM.md](docs/RUSSIA_CURRICULUM.md). Exam labels are preparation categories, not proof that every generated task is fully aligned to a specific FIPI codifier item. Tasks remain parameterized templates and require subject-expert editorial review and a question-by-question comparison with current specifications before the app is marketed as an official exam simulator.
+Education profile behavior and supported routes are documented in [docs/EDUCATION_PROFILE.md](docs/EDUCATION_PROFILE.md); Russian route metadata is documented in [docs/RUSSIA_CURRICULUM.md](docs/RUSSIA_CURRICULUM.md). Exam labels are preparation categories, not proof that every generated task is fully aligned to a specific FIPI codifier item. Tasks remain parameterized templates and require subject-expert editorial review and a question-by-question comparison with current specifications before the app is marketed as an official exam simulator.
 
 ## Game engine and desktop
 The \`engine/\` folder contains a Godot Engine 4.7.2 Windows desktop client using the Forward+ renderer, a wide dashboard, sidebar navigation, animated Alex / Rina portraits, courses, progress, achievements, profile, settings, password reset, email verification and account deletion. The Windows client talks to Firebase Auth and Firestore through the Identity Toolkit / Firestore REST APIs. It keeps its refresh token in memory only, so a user signs in again after restarting the Windows app.
