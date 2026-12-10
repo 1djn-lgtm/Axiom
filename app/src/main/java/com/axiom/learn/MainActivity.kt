@@ -34,6 +34,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -90,6 +91,15 @@ private val DAILY_REMINDER_KEY = booleanPreferencesKey("daily_reminder")
 private val REMINDER_HOUR_KEY = intPreferencesKey("reminder_hour")
 private val REMINDER_MINUTE_KEY = intPreferencesKey("reminder_minute")
 private val DAILY_GOAL_KEY = intPreferencesKey("daily_goal")
+private val PROFILE_NAME_KEY = stringPreferencesKey("profile_name")
+private val AVATAR_KEY = stringPreferencesKey("profile_avatar")
+private val EDUCATION_COUNTRY_KEY = stringPreferencesKey("education_country")
+private val INSTITUTION_TYPE_KEY = stringPreferencesKey("institution_type")
+private val INSTITUTION_NAME_KEY = stringPreferencesKey("institution_name")
+private val EDUCATION_LEVEL_KEY = intPreferencesKey("education_level")
+private val STUDY_PROGRAM_KEY = stringPreferencesKey("study_program")
+private val STUDY_LANGUAGE_KEY = stringPreferencesKey("study_language")
+private val EXAM_GOAL_KEY = stringPreferencesKey("exam_goal")
 
 private fun dayStamp(offset: Int = 0): String {
     val calendar = Calendar.getInstance()
@@ -123,10 +133,10 @@ internal object AxiomPaletteState {
         surface = Color.White
     )
     private val dark = AxiomPaletteColors(
-        green = Color(0xFF82D94A), greenDark = Color(0xFF9AE66E), blue = Color(0xFF67C6F3),
-        navy = Color(0xFF17243A), ink = Color(0xFFE9F0FA), muted = Color(0xFFA4B1C4),
-        canvas = Color(0xFF101A2A), line = Color(0xFF29384D), orange = Color(0xFFFFC46A),
-        surface = Color(0xFF1A2A40)
+        green = Color(0xFFA875FF), greenDark = Color(0xFFC09BFF), blue = Color(0xFF6ACDF6),
+        navy = Color(0xFF17102F), ink = Color(0xFFF3EDFF), muted = Color(0xFFB7A9CE),
+        canvas = Color(0xFF0C0918), line = Color(0xFF382654), orange = Color(0xFFFFC56C),
+        surface = Color(0xFF1A1230)
     )
     var current by androidx.compose.runtime.mutableStateOf(light)
         private set
@@ -160,7 +170,12 @@ internal data class Question(
     val examTracks: List<String> = emptyList(),
     val misconceptionTags: List<String> = emptyList(),
     val estimatedSeconds: Int = 30,
-    val isReview: Boolean = false
+    val isReview: Boolean = false,
+    val questionId: String = "",
+    val curriculumCode: String = "RU",
+    val curriculumGrade: Int = grade,
+    val examGoal: String = "NONE",
+    val institutionType: String = "SCHOOL"
 )
 
 private fun friendlyAuthMessage(error: Exception?, lang: Lang): String {
@@ -191,17 +206,23 @@ class MainActivity : ComponentActivity() {
             var streak by remember { mutableIntStateOf(0) }
             var dailyDone by remember { mutableIntStateOf(0) }
             var guestId by remember { mutableStateOf("") }
+            var profileName by remember { mutableStateOf("") }
+            var avatarId by remember { mutableStateOf("alex") }
             var showAccountInfo by remember { mutableStateOf(false) }
             var showLessonComplete by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
             var appSettings by remember { mutableStateOf(AxiomSettings()) }
             var accountEmail by remember { mutableStateOf("") }
             var accountPassword by remember { mutableStateOf("") }
+            var accountDeletePassword by remember { mutableStateOf("") }
+            var showDeleteAccountConfirm by remember { mutableStateOf(false) }
             var accountMessage by remember { mutableStateOf("") }
             var accountMode by remember { mutableStateOf(AccountMode.CREATE) }
             var accountLoading by remember { mutableStateOf(false) }
             var hearts by remember { mutableIntStateOf(5) }
             var selectedGrade by remember { mutableIntStateOf(1) }
+            var educationProfile by remember { mutableStateOf(EducationProfile()) }
+            var activeIsHomework by remember { mutableStateOf(false) }
             var lessonActive by remember { mutableStateOf(false) }
             var activeSubject by remember { mutableStateOf(Subject.MATH) }
             var activeGrade by remember { mutableIntStateOf(1) }
@@ -239,6 +260,87 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     AxiomReminderScheduler.cancel(applicationContext)
+                }
+            }
+
+            var profileNameSyncJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+            fun updateProfileName(rawValue: String) {
+                val safeName = rawValue.replace("\n", "").take(24)
+                profileName = safeName
+                scope.launch {
+                    applicationContext.axiomStore.edit { prefs -> prefs[PROFILE_NAME_KEY] = safeName }
+                }
+                profileNameSyncJob?.cancel()
+                profileNameSyncJob = scope.launch {
+                    kotlinx.coroutines.delay(750)
+                    val latest = applicationContext.axiomStore.data.first()
+                    syncAxiomProfile(
+                        firebaseAuth,
+                        latest[XP_KEY] ?: 0,
+                        latest[DONE_KEY] ?: 0,
+                        latest[LANG_KEY] ?: language.name,
+                        latest[STREAK_KEY] ?: streak,
+                        latest[SKILL_STATE_KEY] ?: "",
+                        safeName,
+                        avatarId,
+                        educationProfile.cloudFields()
+                    )
+                }
+            }
+
+            var educationSyncJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+            fun updateEducationProfile(updated: EducationProfile) {
+                val safe = updated.normalized()
+                educationProfile = safe
+                selectedGrade = safe.learningGrade
+                scope.launch {
+                    applicationContext.axiomStore.edit { prefs ->
+                        prefs[EDUCATION_COUNTRY_KEY] = safe.countryCode
+                        prefs[INSTITUTION_TYPE_KEY] = safe.institutionType
+                        prefs[INSTITUTION_NAME_KEY] = safe.institutionName
+                        prefs[EDUCATION_LEVEL_KEY] = safe.classLevel
+                        prefs[STUDY_PROGRAM_KEY] = safe.studyProgram
+                        prefs[STUDY_LANGUAGE_KEY] = safe.studyLanguage
+                        prefs[EXAM_GOAL_KEY] = safe.examGoal
+                    }
+                }
+                educationSyncJob?.cancel()
+                educationSyncJob = scope.launch {
+                    kotlinx.coroutines.delay(750)
+                    val latest = applicationContext.axiomStore.data.first()
+                    syncAxiomProfile(
+                        firebaseAuth,
+                        latest[XP_KEY] ?: 0,
+                        latest[DONE_KEY] ?: 0,
+                        latest[LANG_KEY] ?: language.name,
+                        latest[STREAK_KEY] ?: 0,
+                        latest[SKILL_STATE_KEY] ?: "",
+                        latest[PROFILE_NAME_KEY] ?: profileName,
+                        latest[AVATAR_KEY] ?: avatarId,
+                        safe.cloudFields()
+                    )
+                }
+            }
+
+            fun updateAvatar(id: String) {
+                val safeId = if (id in setOf("alex", "rina")) id else "alex"
+                avatarId = safeId
+                scope.launch {
+                    applicationContext.axiomStore.edit { prefs -> prefs[AVATAR_KEY] = safeId }
+                    val latest = applicationContext.axiomStore.data.first()
+                    syncAxiomProfile(
+                        firebaseAuth,
+                        latest[XP_KEY] ?: 0,
+                        latest[DONE_KEY] ?: 0,
+                        latest[LANG_KEY] ?: language.name,
+                        latest[STREAK_KEY] ?: 0,
+                        latest[SKILL_STATE_KEY] ?: "",
+                        latest[PROFILE_NAME_KEY] ?: profileName,
+                        safeId,
+                        educationProfile.cloudFields()
+                    )
                 }
             }
 
@@ -281,21 +383,59 @@ class MainActivity : ComponentActivity() {
                 ).show()
             }
 
-            fun startLesson(subject: Subject, grade: Int, reviewOnly: Boolean = false) {
+            fun startLesson(
+                subject: Subject,
+                grade: Int,
+                reviewOnly: Boolean = false,
+                homework: Boolean = false
+            ) {
                 val questions = if (reviewOnly) {
                     LearningEngine.buildReviewSession(language, subject, engineState)
                 } else {
-                    LearningEngine.buildSession(language, subject, grade, engineState)
+                    LearningEngine.buildSession(
+                        language,
+                        subject,
+                        grade,
+                        engineState,
+                        count = if (homework) 15 else 10,
+                        curriculumCode = educationProfile.countryCode,
+                        curriculumGrade = educationProfile.curriculumGrade,
+                        examGoal = educationProfile.examGoal,
+                        institutionType = educationProfile.institutionType
+                    )
                 }
                 if (questions.isNotEmpty()) {
                     activeSubject = subject
                     activeGrade = grade
+                    activeIsHomework = homework
                     activeQuestions = questions
                     questionIndex = 0
                     selectedAnswer = -1
                     answerChecked = false
                     hearts = 5
                     lessonActive = true
+                } else {
+                    val message = when {
+                        reviewOnly -> tr(
+                            language,
+                            "Не удалось восстановить карточки ошибок. Пройди новый урок, чтобы создать задания для повторения.",
+                            "No review cards could be restored. Complete a new lesson to create review tasks.",
+                            "无法恢复错题卡。请先完成新课程以创建复习任务。"
+                        )
+                        homework -> tr(
+                            language,
+                            "Для этого профиля пока нет доступных заданий.",
+                            "No assignments are available for this profile yet.",
+                            "此学习档案暂时没有可用作业。"
+                        )
+                        else -> tr(
+                            language,
+                            "Не удалось подготовить урок. Попробуй ещё раз.",
+                            "The lesson could not be prepared. Please try again.",
+                            "无法准备课程，请重试。"
+                        )
+                    }
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 }
             }
 
@@ -313,7 +453,7 @@ class MainActivity : ComponentActivity() {
                         soundEnabled = prefs[SOUND_KEY] ?: true,
                         hapticsEnabled = prefs[HAPTICS_KEY] ?: true,
                         animationsEnabled = prefs[ANIMATIONS_KEY] ?: true,
-                        darkTheme = prefs[DARK_THEME_KEY] ?: false,
+                        darkTheme = prefs[DARK_THEME_KEY] ?: true,
                         dailyReminderEnabled = prefs[DAILY_REMINDER_KEY] ?: false,
                         reminderHour = prefs[REMINDER_HOUR_KEY] ?: 19,
                         reminderMinute = prefs[REMINDER_MINUTE_KEY] ?: 0,
@@ -322,6 +462,18 @@ class MainActivity : ComponentActivity() {
                     AxiomPaletteState.setDark(appSettings.darkTheme)
                     AxiomAnimationsEnabled = appSettings.animationsEnabled
                     guestId = prefs[GUEST_ID_KEY] ?: ""
+                    profileName = prefs[PROFILE_NAME_KEY].orEmpty()
+                    avatarId = prefs[AVATAR_KEY]?.takeIf { it in setOf("alex", "rina") } ?: "alex"
+                    educationProfile = EducationProfile(
+                        countryCode = prefs[EDUCATION_COUNTRY_KEY] ?: "RU",
+                        institutionType = prefs[INSTITUTION_TYPE_KEY] ?: "SCHOOL",
+                        institutionName = prefs[INSTITUTION_NAME_KEY].orEmpty(),
+                        classLevel = prefs[EDUCATION_LEVEL_KEY] ?: 1,
+                        studyProgram = prefs[STUDY_PROGRAM_KEY] ?: "GENERAL",
+                        studyLanguage = prefs[STUDY_LANGUAGE_KEY] ?: "RU",
+                        examGoal = prefs[EXAM_GOAL_KEY] ?: "NONE"
+                    ).normalized()
+                    selectedGrade = educationProfile.learningGrade
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
                         "EN" -> Lang.EN
@@ -448,7 +600,10 @@ class MainActivity : ComponentActivity() {
                                         latestProgress[DONE_KEY] ?: 0,
                                         latestProgress[LANG_KEY] ?: language.name,
                                         latestProgress[STREAK_KEY] ?: streak,
-                                        latestProgress[SKILL_STATE_KEY] ?: LearningEngine.serialize(engineState)
+                                        latestProgress[SKILL_STATE_KEY] ?: LearningEngine.serialize(engineState),
+                                        profileName,
+                                        avatarId,
+                                        educationProfile.cloudFields()
                                     )
                                 }
                                 if (questionIndex == lessonQuestions.lastIndex) {
@@ -477,7 +632,7 @@ class MainActivity : ComponentActivity() {
                             Column(
                                 Modifier.fillMaxSize().padding(padding)
                             ) {
-                                AxiomTopBar(language = language, onLanguage = { newLanguage ->
+                                AxiomTopBar(language = language, femaleAvatar = avatarId == "rina", onProfile = { tab = Tab.PROFILE }, onLanguage = { newLanguage ->
                                     language = newLanguage
                                     scope.launch {
                                         applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
@@ -496,14 +651,17 @@ class MainActivity : ComponentActivity() {
                 when (visibleTab) {
                                     Tab.PATH -> PathScreen(
                                         lang = language,
+                                        displayName = profileName,
+                                        avatarId = avatarId,
                                         xp = xp,
                                         done = lessonsDone,
                                         streak = streak,
                                         dailyDone = dailyDone,
                                         dailyGoal = appSettings.dailyGoal,
-                                        grade = selectedGrade,
-                                        onGrade = { selectedGrade = it },
-                                        onStart = { subject -> startLesson(subject, selectedGrade) }
+                                        educationProfile = educationProfile,
+                                        onEducationProfileChange = ::updateEducationProfile,
+                                        onStart = { subject -> startLesson(subject, educationProfile.learningGrade) },
+                                        onStartHomework = { subject -> startLesson(subject, educationProfile.learningGrade, homework = true) }
                                     )
                                     Tab.PRACTICE -> PracticeScreen(
                                         lang = language,
@@ -518,6 +676,12 @@ class MainActivity : ComponentActivity() {
                                         SettingsScreen(
                                             lang = language,
                                             settings = appSettings,
+                                            displayName = profileName,
+                                            avatarId = avatarId,
+                                            educationProfile = educationProfile,
+                                            onDisplayNameChange = ::updateProfileName,
+                                            onAvatarChange = ::updateAvatar,
+                                            onEducationProfileChange = ::updateEducationProfile,
                                             accountLabel = firebaseAuth?.currentUser?.email
                                                 ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
                                             onBack = { showSettings = false },
@@ -541,6 +705,18 @@ class MainActivity : ComponentActivity() {
                                                         prefs.remove(LAST_STUDY_DAY_KEY)
                                                         prefs.remove(SKILL_STATE_KEY)
                                                     }
+                                                    val latest = applicationContext.axiomStore.data.first()
+                                                    syncAxiomProfile(
+                                                        firebaseAuth,
+                                                        latest[XP_KEY] ?: 0,
+                                                        latest[DONE_KEY] ?: 0,
+                                                        latest[LANG_KEY] ?: language.name,
+                                                        latest[STREAK_KEY] ?: 0,
+                                                        latest[SKILL_STATE_KEY] ?: "",
+                                                        latest[PROFILE_NAME_KEY] ?: profileName,
+                                                        latest[AVATAR_KEY] ?: avatarId,
+                                                        educationProfile.cloudFields()
+                                                    )
                                                     engineState = emptyMap()
                                                     xp = 0
                                                     lessonsDone = 0
@@ -553,6 +729,8 @@ class MainActivity : ComponentActivity() {
                                         ProfileScreen(
                                             lang = language,
                                             guestId = guestId,
+                                            displayName = profileName,
+                                            avatarId = avatarId,
                                             accountLabel = firebaseAuth?.currentUser?.email
                                                 ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
                                             onAccountInfo = { showAccountInfo = true },
@@ -573,15 +751,164 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (showDeleteAccountConfirm) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            if (!accountLoading) {
+                                showDeleteAccountConfirm = false
+                                accountDeletePassword = ""
+                            }
+                        },
+                        title = {
+                            Text(tr(language, "Удалить аккаунт?", "Delete account?", "删除账户？"))
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(
+                                    tr(
+                                        language,
+                                        "Облачный профиль и учётная запись Firebase будут удалены. Для подтверждения введи текущий пароль. Локальные данные этого аккаунта также будут очищены.",
+                                        "Your Firebase account and cloud profile will be deleted. Enter your current password to confirm. Local data for this account will also be cleared.",
+                                        "Firebase 账户和云端档案将被删除。请输入当前密码确认。本设备上此账户的数据也将被清除。"
+                                    ),
+                                    color = AxiomMuted,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                                OutlinedTextField(
+                                    value = accountDeletePassword,
+                                    onValueChange = { accountDeletePassword = it },
+                                    label = { Text(tr(language, "Текущий пароль", "Current password", "当前密码")) },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    enabled = !accountLoading,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                enabled = !accountLoading && accountDeletePassword.length >= 6,
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                onClick = {
+                                    val auth = firebaseAuth
+                                    val user = auth?.currentUser
+                                    val email = user?.email
+                                    if (auth == null || user == null || email.isNullOrBlank()) {
+                                        accountMessage = tr(language, "Не удалось определить аккаунт. Войди снова.", "Could not identify the account. Sign in again.", "无法识别账户，请重新登录。")
+                                        showDeleteAccountConfirm = false
+                                        return@Button
+                                    }
+                                    accountLoading = true
+                                    val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, accountDeletePassword)
+                                    user.reauthenticate(credential).addOnCompleteListener { reauth ->
+                                        if (!reauth.isSuccessful) {
+                                            accountLoading = false
+                                            accountDeletePassword = ""
+                                            accountMessage = friendlyAuthMessage(reauth.exception, language)
+                                        } else {
+                                            com.google.firebase.firestore.FirebaseFirestore.getInstance(auth.app)
+                                                .collection("users")
+                                                .document(user.uid)
+                                                .delete()
+                                                .addOnCompleteListener { profileDelete ->
+                                                    if (!profileDelete.isSuccessful) {
+                                                        accountLoading = false
+                                                        accountMessage = friendlyAuthMessage(profileDelete.exception, language)
+                                                    } else {
+                                                        user.delete().addOnCompleteListener { accountDelete ->
+                                                            if (!accountDelete.isSuccessful) {
+                                                                accountLoading = false
+                                                                accountMessage = friendlyAuthMessage(accountDelete.exception, language)
+                                                            } else {
+                                                                auth.signOut()
+                                                                scope.launch {
+                                                                    applicationContext.axiomStore.edit { prefs ->
+                                                                        prefs[XP_KEY] = 0
+                                                                        prefs[DONE_KEY] = 0
+                                                                        prefs[STREAK_KEY] = 0
+                                                                        prefs[DAILY_DONE_KEY] = 0
+                                                                        prefs.remove(DAILY_DATE_KEY)
+                                                                        prefs.remove(LAST_STUDY_DAY_KEY)
+                                                                        prefs[SKILL_STATE_KEY] = ""
+                                                                        prefs[PROFILE_NAME_KEY] = ""
+                                                                        prefs[AVATAR_KEY] = "alex"
+                                                                        prefs[EDUCATION_COUNTRY_KEY] = "RU"
+                                                                        prefs[INSTITUTION_TYPE_KEY] = "SCHOOL"
+                                                                        prefs[INSTITUTION_NAME_KEY] = ""
+                                                                        prefs[EDUCATION_LEVEL_KEY] = 1
+                                                                        prefs[STUDY_PROGRAM_KEY] = "GENERAL"
+                                                                        prefs[STUDY_LANGUAGE_KEY] = "RU"
+                                                                        prefs[EXAM_GOAL_KEY] = "NONE"
+                                                                    }
+                                                                    xp = 0
+                                                                    lessonsDone = 0
+                                                                    streak = 0
+                                                                    dailyDone = 0
+                                                                    engineState = emptyMap()
+                                                                    profileName = ""
+                                                                    avatarId = "alex"
+                                                                    auth.signInAnonymously().addOnCompleteListener { guest ->
+                                                                        accountLoading = false
+                                                                        accountDeletePassword = ""
+                                                                        showDeleteAccountConfirm = false
+                                                                        showAccountInfo = false
+                                                                        accountMessage = if (guest.isSuccessful)
+                                                                            tr(language, "Аккаунт удалён. Гостевой режим снова активен.", "Account deleted. Guest mode is active again.", "账户已删除，访客模式已重新启用。")
+                                                                        else friendlyAuthMessage(guest.exception, language)
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    if (accountLoading) tr(language, "Удаляем…", "Deleting…", "正在删除…")
+                                    else tr(language, "Удалить навсегда", "Delete permanently", "永久删除")
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                enabled = !accountLoading,
+                                onClick = {
+                                    showDeleteAccountConfirm = false
+                                    accountDeletePassword = ""
+                                }
+                            ) { Text(tr(language, "Отмена", "Cancel", "取消")) }
+                        }
+                    )
+                }
                 if (showLessonComplete) {
                     AlertDialog(
                         onDismissRequest = { showLessonComplete = false },
-                        icon = { AxiomMascot(Modifier.size(104.dp), owl = false) },
-                        title = { Text(tr(language, "Урок пройден!", "Lesson complete!", "课程完成！")) },
+                        icon = {
+                            Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
+                                AxiomConfetti(Modifier.fillMaxSize(), animationsEnabled = appSettings.animationsEnabled)
+                                AxiomHero(
+                                    Modifier.size(112.dp),
+                                    female = avatarId == "rina",
+                                    mood = AxiomHeroMood.CELEBRATE,
+                                    animationsEnabled = appSettings.animationsEnabled
+                                )
+                            }
+                        },
+                        title = { Text(
+                            if (activeIsHomework) tr(language, "Домашнее задание выполнено!", "Homework completed!", "作业完成！")
+                            else tr(language, "Урок пройден!", "Lesson complete!", "课程完成！")
+                        ) },
                         text = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("+100 XP", color = AxiomGreenDark, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                                Text(tr(language, "Финн гордится тобой. Ещё один шаг к большой цели!", "Finn is proud of you. One more step toward your goal!", "Finn 为你感到骄傲！你又向目标迈进了一步！"), color = AxiomMuted, textAlign = TextAlign.Center)
+                                Text("+${activeQuestions.size * 10} XP", color = AxiomGreenDark, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                                Text(
+                                    if (activeIsHomework) tr(language, "Ты выполнил расширенный набор из 15 заданий по своей учебной программе.", "You completed an extended 15-task set tailored to your study profile.", "你已完成根据学习档案生成的 15 道扩展练习。")
+                                    else tr(language, "Алекс и Рина гордятся тобой. Ещё один шаг к большой цели!", "Alex and Rina are proud of you. One more step toward your goal!", "Alex 和 Rina 为你感到骄傲！你又向目标迈进了一步！"),
+                                    color = AxiomMuted, textAlign = TextAlign.Center
+                                )
                             }
                         },
                         confirmButton = {
@@ -605,10 +932,10 @@ class MainActivity : ComponentActivity() {
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    AxiomMascot(
+                                    AxiomHero(
                                         Modifier.size(72.dp),
-                                        owl = isSignedIn,
-                                        mood = if (isSignedIn) AxiomMascotMood.CELEBRATE else AxiomMascotMood.THINKING
+                                        female = avatarId == "rina",
+                                        mood = if (isSignedIn) AxiomHeroMood.CELEBRATE else AxiomHeroMood.THINKING
                                     )
                                     Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(
@@ -678,17 +1005,83 @@ class MainActivity : ComponentActivity() {
                                         modifier = Modifier.fillMaxWidth(),
                                         onClick = {
                                             accountLoading = true
-                                            firebaseAuth.signOut()
-                                            firebaseAuth.signInAnonymously().addOnCompleteListener { result ->
-                                                accountLoading = false
-                                                showAccountInfo = false
-                                                accountPassword = ""
-                                                accountMessage = if (result.isSuccessful)
-                                                    tr(language, "Ты вышел из аккаунта. Гостевой режим снова активен.", "You signed out. Guest mode is active again.", "你已退出账户，访客模式已重新启用。")
-                                                else friendlyAuthMessage(result.exception, language)
+                                            scope.launch {
+                                                val latest = applicationContext.axiomStore.data.first()
+                                                val saveTask = syncAxiomProfile(
+                                                    firebaseAuth,
+                                                    latest[XP_KEY] ?: 0,
+                                                    latest[DONE_KEY] ?: 0,
+                                                    latest[LANG_KEY] ?: language.name,
+                                                    latest[STREAK_KEY] ?: 0,
+                                                    latest[SKILL_STATE_KEY] ?: "",
+                                                    latest[PROFILE_NAME_KEY] ?: profileName,
+                                                    latest[AVATAR_KEY] ?: avatarId,
+                                                    educationProfile.cloudFields()
+                                                )
+                                                if (saveTask == null) {
+                                                    accountLoading = false
+                                                    accountMessage = tr(language, "Не удалось сохранить прогресс перед выходом.", "Could not save progress before signing out.", "退出前无法保存学习进度。")
+                                                } else {
+                                                    saveTask.addOnCompleteListener { saved ->
+                                                        if (!saved.isSuccessful) {
+                                                            accountLoading = false
+                                                            accountMessage = friendlyAuthMessage(saved.exception, language)
+                                                        } else {
+                                                            firebaseAuth.signOut()
+                                                            scope.launch {
+                                                                applicationContext.axiomStore.edit { prefs ->
+                                                                    prefs[XP_KEY] = 0
+                                                                    prefs[DONE_KEY] = 0
+                                                                    prefs[STREAK_KEY] = 0
+                                                                    prefs[DAILY_DONE_KEY] = 0
+                                                                    prefs.remove(DAILY_DATE_KEY)
+                                                                    prefs.remove(LAST_STUDY_DAY_KEY)
+                                                                    prefs[SKILL_STATE_KEY] = ""
+                                                                    prefs[PROFILE_NAME_KEY] = ""
+                                                                    prefs[AVATAR_KEY] = "alex"
+                                                                    prefs[EDUCATION_COUNTRY_KEY] = "RU"
+                                                                    prefs[INSTITUTION_TYPE_KEY] = "SCHOOL"
+                                                                    prefs[INSTITUTION_NAME_KEY] = ""
+                                                                    prefs[EDUCATION_LEVEL_KEY] = 1
+                                                                    prefs[STUDY_PROGRAM_KEY] = "GENERAL"
+                                                                    prefs[STUDY_LANGUAGE_KEY] = "RU"
+                                                                    prefs[EXAM_GOAL_KEY] = "NONE"
+                                                                }
+                                                                engineState = emptyMap()
+                                                                xp = 0
+                                                                lessonsDone = 0
+                                                                streak = 0
+                                                                dailyDone = 0
+                                                                profileName = ""
+                                                                avatarId = "alex"
+                                                                firebaseAuth.signInAnonymously().addOnCompleteListener { result ->
+                                                                    accountLoading = false
+                                                                    showAccountInfo = false
+                                                                    accountPassword = ""
+                                                                    accountMessage = if (result.isSuccessful)
+                                                                        tr(language, "Ты вышел из аккаунта. Новый гостевой профиль готов.", "You signed out. A fresh guest profile is ready.", "你已退出账户，新的访客档案已准备就绪。")
+                                                                    else friendlyAuthMessage(result.exception, language)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     ) { Text(tr(language, "Выйти из аккаунта", "Sign out", "退出账户")) }
+                                    OutlinedButton(
+                                        enabled = !accountLoading,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            accountDeletePassword = ""
+                                            showDeleteAccountConfirm = true
+                                        }
+                                    ) {
+                                        Text(
+                                            tr(language, "Удалить аккаунт и облачные данные", "Delete account and cloud data", "删除账户和云端数据"),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 } else {
                                     Text(
                                         if (accountMode == AccountMode.CREATE)
@@ -773,7 +1166,8 @@ class MainActivity : ComponentActivity() {
                                                     scope.launch {
                                                         syncAxiomProfile(
                                                             firebaseAuth, xp, lessonsDone, language.name, streak,
-                                                            LearningEngine.serialize(engineState)
+                                                            LearningEngine.serialize(engineState), profileName, avatarId,
+                                                            educationProfile.cloudFields()
                                                         )
                                                     }
                                                     accountMessage = tr(language, "Аккаунт создан и привязан. Мы отправили письмо для подтверждения почты.", "Account created and linked. A verification email has been sent.", "账户已创建并关联。验证邮件已发送。")
@@ -788,6 +1182,19 @@ class MainActivity : ComponentActivity() {
                                                                     prefs[DONE_KEY] = maxOf(prefs[DONE_KEY] ?: 0, document.getLong("lessonsDone")?.toInt() ?: 0)
                                                                     prefs[STREAK_KEY] = maxOf(prefs[STREAK_KEY] ?: 0, document.getLong("streak")?.toInt() ?: 0)
                                                                     document.getString("language")?.let { prefs[LANG_KEY] = it }
+                                                                    document.getString("displayName")?.takeIf { it.isNotBlank() }?.let { cloudName ->
+                                                                        if (prefs[PROFILE_NAME_KEY].isNullOrBlank()) prefs[PROFILE_NAME_KEY] = cloudName.take(24)
+                                                                    }
+                                                                    document.getString("avatarId")?.takeIf { it in setOf("alex", "rina") }?.let { cloudAvatar ->
+                                                                        if (prefs[AVATAR_KEY].isNullOrBlank()) prefs[AVATAR_KEY] = cloudAvatar
+                                                                    }
+                                                                    document.getString("educationCountry")?.let { prefs[EDUCATION_COUNTRY_KEY] = it }
+                                                                    document.getString("institutionType")?.let { prefs[INSTITUTION_TYPE_KEY] = it }
+                                                                    document.getString("institutionName")?.let { prefs[INSTITUTION_NAME_KEY] = it }
+                                                                    document.getLong("classLevel")?.toInt()?.let { prefs[EDUCATION_LEVEL_KEY] = it }
+                                                                    document.getString("studyProgram")?.let { prefs[STUDY_PROGRAM_KEY] = it }
+                                                                    document.getString("studyLanguage")?.let { prefs[STUDY_LANGUAGE_KEY] = it }
+                                                                    document.getString("examGoal")?.let { prefs[EXAM_GOAL_KEY] = it }
                                                                     val cloudSkills = document.getString("skillState")
                                                                     if (prefs[SKILL_STATE_KEY].isNullOrBlank() && !cloudSkills.isNullOrBlank()) {
                                                                         prefs[SKILL_STATE_KEY] = cloudSkills
@@ -798,10 +1205,22 @@ class MainActivity : ComponentActivity() {
                                                                 lessonsDone = restored[DONE_KEY] ?: 0
                                                                 streak = restored[STREAK_KEY] ?: 0
                                                                 engineState = LearningEngine.deserialize(restored[SKILL_STATE_KEY])
+                                                                profileName = restored[PROFILE_NAME_KEY].orEmpty()
+                                                                educationProfile = EducationProfile(
+                                                                    countryCode = restored[EDUCATION_COUNTRY_KEY] ?: "RU",
+                                                                    institutionType = restored[INSTITUTION_TYPE_KEY] ?: "SCHOOL",
+                                                                    institutionName = restored[INSTITUTION_NAME_KEY].orEmpty(),
+                                                                    classLevel = restored[EDUCATION_LEVEL_KEY] ?: 1,
+                                                                    studyProgram = restored[STUDY_PROGRAM_KEY] ?: "GENERAL",
+                                                                    studyLanguage = restored[STUDY_LANGUAGE_KEY] ?: "RU",
+                                                                    examGoal = restored[EXAM_GOAL_KEY] ?: "NONE"
+                                                                ).normalized()
+                                                                selectedGrade = educationProfile.learningGrade
                                                                 syncAxiomProfile(
                                                                     firebaseAuth, xp, lessonsDone,
                                                                     restored[LANG_KEY] ?: language.name, streak,
-                                                                    LearningEngine.serialize(engineState)
+                                                                    LearningEngine.serialize(engineState), profileName, avatarId,
+                                                                    educationProfile.cloudFields()
                                                                 )
                                                                 showAccountInfo = false
                                                                 accountPassword = ""
@@ -842,7 +1261,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AxiomTopBar(language: Lang, onLanguage: (Lang) -> Unit) {
+private fun AxiomTopBar(language: Lang, femaleAvatar: Boolean, onProfile: () -> Unit, onLanguage: (Lang) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(currentPalette.surface).padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -872,6 +1291,15 @@ private fun AxiomTopBar(language: Lang, onLanguage: (Lang) -> Unit) {
                     )
                 }
             }
+        }
+        Spacer(Modifier.width(8.dp))
+        Surface(
+            modifier = Modifier.size(36.dp).clickable(onClick = onProfile),
+            shape = CircleShape,
+            color = AxiomBlue.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, AxiomBlue.copy(alpha = 0.35f))
+        ) {
+            AxiomHeroAvatar(Modifier.fillMaxSize(), female = femaleAvatar)
         }
     }
 }
@@ -987,14 +1415,17 @@ private fun DailyGoalCard(lang: Lang, completed: Int, target: Int) {
 @Composable
 private fun PathScreen(
     lang: Lang,
+    displayName: String,
+    avatarId: String,
     xp: Int,
     done: Int,
     streak: Int,
     dailyDone: Int,
     dailyGoal: Int,
-    grade: Int,
-    onGrade: (Int) -> Unit,
-    onStart: (Subject) -> Unit
+    educationProfile: EducationProfile,
+    onEducationProfileChange: (EducationProfile) -> Unit,
+    onStart: (Subject) -> Unit,
+    onStartHomework: (Subject) -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -1003,24 +1434,61 @@ private fun PathScreen(
     ) {
         item {
             Box(
-                Modifier.fillMaxWidth().background(
-                    Brush.linearGradient(listOf(AxiomNavy, Color(0xFF244C72), Color(0xFF167F83))),
-                    RoundedCornerShape(25.dp)
-                ).padding(20.dp).animateContentSize()
+                Modifier
+                    .fillMaxWidth()
+                    .height(224.dp)
+                    .clip(RoundedCornerShape(25.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF21103D), Color(0xFF3B1A69), Color(0xFF100D21))))
+                    .animateContentSize()
             ) {
-                AxiomOrbitBackdrop(Modifier.matchParentSize())
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text(tr(lang, "ТВОЯ УЧЕБНАЯ ВСЕЛЕННАЯ", "YOUR LEARNING UNIVERSE", "你的学习宇宙"), color = Color(0xFFB7F5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                    Text(tr(lang, "Каждый шаг —\nновое открытие.", "Every step is\na new discovery.", "每一步，\n都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(tr(lang, "Математика и физика — от азов до больших идей.", "Mathematics and physics, from basics to big ideas.", "从基础到前沿，探索数学与物理。"), color = Color(0xFFE4F2F4), fontSize = 12.sp)
-                    Text(
-                        tr(lang, "РОССИЯ • ФГОС НОО / ООО / СОО • ОГЭ / ЕГЭ 2027", "RUSSIA • FGOS • OGE / EGE 2027", "俄罗斯课程路线 • OGE / EGE 2027"),
-                        color = Color(0xFFB7F5E5), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp
+                AxiomHero(
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(198.dp),
+                    female = avatarId == "rina"
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF140D27), Color(0xE6140D27), Color(0x33140D27), Color.Transparent)
+                        )
                     )
-                    AxiomMascot(Modifier.align(Alignment.End).size(112.dp), owl = false)
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                )
+                Column(
+                    Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp).width(215.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        tr(lang, "AXIOM • РЕПЕТИТОР", "AXIOM • YOUR TUTOR", "AXIOM • 学习伙伴"),
+                        color = Color(0xFFD4B7FF), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        tr(
+                            lang,
+                            "Привет, ${displayName.ifBlank { "исследователь" }}!",
+                            "Hello, ${displayName.ifBlank { "learner" }}!",
+                            "你好，${displayName.ifBlank { "同学" }}！"
+                        ),
+                        color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        tr(lang, "Готов к новым знаниям?", "Ready for something new?", "准备好学习新知识了吗？"),
+                        color = Color(0xFFE4DDF2), fontSize = 11.sp
+                    )
+                    Button(
+                        onClick = { onStart(Subject.MATH) },
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF8650F5),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(tr(lang, "Начать урок", "Start lesson", "开始课程"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HeroStat("⚡", "$xp XP")
-                        HeroStat("🔥", tr(lang, "серия: $streak дн.", "$streak-day streak", "连续 $streak 天"))
+                        HeroStat("🔥", "$streak")
                     }
                 }
             }
@@ -1029,106 +1497,74 @@ private fun PathScreen(
             DailyGoalCard(lang = lang, completed = dailyDone, target = dailyGoal)
         }
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, AxiomLine)
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AxiomMascot(Modifier.size(54.dp), owl = true)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(tr(lang, "Умная система обучения", "Adaptive learning engine", "自适应学习系统"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                        Text(
-                            tr(lang, "Сложность меняется по твоим ответам, а слабые темы возвращаются в повторение.", "Difficulty adapts to your answers; weak skills return for spaced review.", "难度会根据答题表现调整，薄弱知识点会再次出现。"),
-                            color = AxiomMuted, fontSize = 11.sp, lineHeight = 15.sp
-                        )
-                    }
-                }
-            }
-        }
-        item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard(tr(lang, "СЕРДЦА", "HEARTS", "爱心"), "❤️ 5", Modifier.weight(1f), AxiomOrange)
-                StatCard(tr(lang, "ОПЫТ", "EXPERIENCE", "经验"), "$xp", Modifier.weight(1f), AxiomBlue)
-                StatCard(tr(lang, "УРОКИ", "LESSONS", "课程"), "$done", Modifier.weight(1f), AxiomGreenDark)
+                StatCard(tr(lang, "ОПЫТ", "EXPERIENCE", "经验"), "$xp", Modifier.weight(1f), Color(0xFFA875FF))
+                StatCard(tr(lang, "УРОКИ", "LESSONS", "课程"), "$done", Modifier.weight(1f), AxiomBlue)
+                StatCard(tr(lang, "СЕРИЯ", "STREAK", "连续"), "$streak", Modifier.weight(1f), AxiomOrange)
             }
         }
         item {
             SectionTitle(
-                tr(lang, "Выбери свой уровень", "Choose your level", "选择你的学习阶段"),
-                tr(lang, "Школа • колледж • университет", "School • college • university", "学校 • 大学 • 高等教育")
+                tr(lang, "Учебное заведение и программа", "School and study programme", "学校与学习计划"),
+                tr(lang, "Выбери систему, учреждение и свой класс / курс", "Choose your curriculum, institution and grade / year", "选择课程体系、学校类型和年级")
             )
         }
         item {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                (1..11).forEach { number ->
-                    FilterChip(
-                        selected = grade == number,
-                        onClick = { onGrade(number) },
-                        label = { Text(number.toString(), fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AxiomGreen,
-                            selectedLabelColor = Color.White
-                        )
-                    )
-                }
-                FilterChip(selected = grade == 12, onClick = { onGrade(12) }, label = { Text(tr(lang, "Колледж", "College", "学院")) })
-                FilterChip(selected = grade == 13, onClick = { onGrade(13) }, label = { Text(tr(lang, "ВУЗ", "University", "大学")) })
-                FilterChip(selected = grade == 14, onClick = { onGrade(14) }, label = { Text(tr(lang, "Олимп", "Olympiad", "竞赛")) })
-            }
-        }
-        item {
-            Text(
-                when (grade) {
-                    in 1..11 -> tr(lang, "$grade класс", "Grade $grade", "$grade 年级")
-                    12 -> tr(lang, "Колледж", "College", "学院")
-                    13 -> tr(lang, "Университет", "University", "大学")
-                    else -> tr(lang, "Олимпиадный уровень", "Olympiad track", "竞赛进阶")
-                },
-                color = AxiomInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
+            EducationProfileCard(
+                lang = lang,
+                profile = educationProfile,
+                onChange = onEducationProfileChange
             )
-            Text(
-                tr(lang, "Твой маршрут обучения", "Your learning path", "你的学习路线"),
-                color = AxiomMuted, fontSize = 12.sp
-            )
-            Text(
-                when {
-                    grade in 1..4 -> tr(lang, "ФГОС • начальное общее образование (НОО)", "Russian FGOS • primary general education", "俄罗斯联邦标准 • 小学阶段")
-                    grade in 5..9 -> tr(lang, "ФГОС • основное общее образование (ООО)", "Russian FGOS • basic general education", "俄罗斯联邦标准 • 基础教育阶段")
-                    grade in 10..11 -> tr(lang, "ФГОС • среднее общее образование (СОО)", "Russian FGOS • secondary general education", "俄罗斯联邦标准 • 中学阶段")
-                    grade == 12 -> tr(lang, "Российское СПО • фундаментальная подготовка", "Russian vocational college pathway", "俄罗斯职业教育基础课程")
-                    grade == 13 -> tr(lang, "Университетская подготовка", "University pathway", "大学课程")
-                    else -> tr(lang, "Олимпиадная подготовка", "Olympiad pathway", "竞赛课程")
-                },
-                color = AxiomBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold
-            )
-            if (grade == 9 || grade == 10 || grade == 11) {
-                Text(
-                    when (grade) {
-                        9 -> tr(lang, "Экзаменационный маршрут: ОГЭ • 2027", "Exam pathway: OGE • 2027", "考试路线：OGE • 2027")
-                        10 -> tr(lang, "Экзаменационный маршрут: подготовка к ЕГЭ", "Exam pathway: EGE preparation", "考试路线：EGE 备考")
-                        else -> tr(lang, "ЕГЭ • 2027: базовая / профильная математика и физика", "EGE • 2027: basic / advanced mathematics and physics", "EGE • 2027：基础 / 高级数学与物理")
-                    },
-                    color = AxiomMuted, fontSize = 10.sp
-                )
-            }
         }
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, AxiomLine)
             ) {
-                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.AutoAwesome, null, tint = AxiomBlue)
-                    Spacer(Modifier.width(10.dp))
-                    Text(gradeOverview(lang, grade), color = AxiomInk, fontSize = 12.sp, lineHeight = 17.sp)
+                Column(
+                    Modifier.fillMaxWidth().padding(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Assignment, null, tint = AxiomOrange)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            tr(lang, "Домашнее задание от Axiom", "Axiom homework", "Axiom 作业"),
+                            color = AxiomInk, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Text(
+                        tr(
+                            lang,
+                            "Получи отдельный набор из 15 задач по выбранному классу, стране и учебной цели.",
+                            "Generate a separate 15-question assignment for your selected grade, country and learning goal.",
+                            "根据所选年级、国家和学习目标生成 15 道独立练习。"
+                        ),
+                        color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onStartHomework(Subject.MATH) },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8650F5))
+                        ) {
+                            Icon(Icons.Filled.Calculate, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(tr(lang, "Математика", "Maths", "数学"), fontSize = 11.sp)
+                        }
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onStartHomework(Subject.PHYSICS) },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF287EB8))
+                        ) {
+                            Icon(Icons.Filled.Science, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(tr(lang, "Физика", "Physics", "物理"), fontSize = 11.sp)
+                        }
+                    }
                 }
             }
         }
@@ -1302,7 +1738,7 @@ private fun PracticeScreen(lang: Lang, grade: Int, mathMistakes: Int, physicsMis
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AxiomMascot(Modifier.size(58.dp), owl = true)
+                        AxiomHero(Modifier.size(58.dp), female = true)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(tr(lang, "Вернись к сложным задачам", "Bring back the tricky questions", "重新练习难题"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
@@ -1406,6 +1842,8 @@ private fun ProfileScreen(
     xp: Int,
     done: Int,
     guestId: String,
+    displayName: String,
+    avatarId: String,
     accountLabel: String,
     onAccountInfo: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1431,7 +1869,12 @@ private fun ProfileScreen(
                             color = Color(0xFF9FE8D6), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
                         )
                         Text(
-                            tr(lang, "Привет, исследователь!", "Hello, explorer!", "你好，探索者！"),
+                            tr(
+                                lang,
+                                "Привет, ${displayName.ifBlank { "исследователь" }}!",
+                                "Hello, ${displayName.ifBlank { "explorer" }}!",
+                                "你好，${displayName.ifBlank { "探索者" }}！"
+                            ),
                             color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black
                         )
                         Text(
@@ -1439,7 +1882,11 @@ private fun ProfileScreen(
                             color = Color(0xFFD7E7F3), fontSize = 11.sp, lineHeight = 16.sp
                         )
                     }
-                    AxiomMascot(Modifier.size(112.dp), owl = false, mood = AxiomMascotMood.CELEBRATE)
+                    AxiomHero(
+                        Modifier.size(112.dp),
+                        female = avatarId == "rina",
+                        mood = AxiomHeroMood.CELEBRATE
+                    )
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 15.dp),
@@ -1459,7 +1906,10 @@ private fun ProfileScreen(
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AxiomMascot(Modifier.size(62.dp), owl = true)
+                        AxiomHero(
+                            Modifier.size(62.dp),
+                            female = avatarId == "rina"
+                        )
                         Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(accountLabel, color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                             Text(
@@ -1496,7 +1946,7 @@ private fun ProfileScreen(
                             Text(tr(lang, "Язык приложения", "App language", "应用语言"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                             Text(tr(lang, "Выбери язык интерфейса и заданий", "Choose the interface and lesson language", "选择界面和课程语言"), color = AxiomMuted, fontSize = 10.sp)
                         }
-                        AxiomMascot(Modifier.size(54.dp), orbit = true)
+                        AxiomHero(Modifier.size(54.dp), female = false)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(Lang.RU to "Русский", Lang.EN to "English", Lang.ZH to "中文").forEach { (item, label) ->
@@ -1539,10 +1989,10 @@ private fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = currentPalette.surface)
             ) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AxiomMascot(Modifier.size(55.dp), owl = true, mood = AxiomMascotMood.CELEBRATE)
+                    AxiomHero(Modifier.size(55.dp), female = true, mood = AxiomHeroMood.CELEBRATE)
                     Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(tr(lang, "Axiom • версия 0.5.0", "Axiom • version 0.5.0", "Axiom • 版本 0.5.0"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(tr(lang, "Математика и физика с Финном, Новой и Орбитом.", "Mathematics and physics with Finn, Nova and Orbit.", "与 Finn、Nova 和 Orbit 一起探索数学与物理。"), color = AxiomMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                        Text(tr(lang, "Axiom • версия 0.7.0", "Axiom • version 0.7.0", "Axiom • 版本 0.7.0"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(tr(lang, "Математика и физика с Алексом и Риной.", "Mathematics and physics with Alex and Rina.", "与 Alex 和 Rina 一起探索数学与物理。"), color = AxiomMuted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
             }
@@ -1583,8 +2033,12 @@ private fun LessonScreen(
     DisposableEffect(toneGenerator) { onDispose { toneGenerator.release() } }
     Column(
         Modifier.fillMaxSize().background(AxiomCanvas).padding(horizontal = 20.dp, vertical = 15.dp).animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(17.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(17.dp)
+        ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr(lang, "Закрыть", "Close", "关闭"), tint = AxiomMuted) }
             LinearProgressIndicator(
@@ -1660,10 +2114,10 @@ private fun LessonScreen(
                 shape = RoundedCornerShape(17.dp)
             ) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AxiomMascot(
+                    AxiomHero(
                         Modifier.size(66.dp),
-                        owl = !correct,
-                        mood = if (correct) AxiomMascotMood.CELEBRATE else AxiomMascotMood.THINKING,
+                        female = !correct,
+                        mood = if (correct) AxiomHeroMood.CELEBRATE else AxiomHeroMood.THINKING,
                         animationsEnabled = animationsEnabled
                     )
                     Spacer(Modifier.width(10.dp))
@@ -1678,7 +2132,7 @@ private fun LessonScreen(
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        }
         Button(
             onClick = {
                 when {

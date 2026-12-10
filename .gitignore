@@ -33,3 +33,7 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Local Firebase client config (public API key; generated for desktop exports)
+engine/firebase_config.cfg
+engine/build/

@@ -23,6 +23,23 @@ class LearningEngineTest {
     }
 
     @Test
+    fun versionThreeProgressMigratesIntoPerTaskReviewCards() {
+        val question = QuestionBank.build(Lang.RU, Subject.MATH, 5).first().copy(questionId = "")
+        val state = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
+        val serializedV4 = LearningEngine.serialize(state)
+        val legacyRows = serializedV4.lineSequence().drop(1).map { it.substringBeforeLast('|') }
+        val serializedV3 = (listOf("v3") + legacyRows.toList()).joinToString("\n")
+
+        val restored = LearningEngine.deserialize(serializedV3)
+        assertEquals(1, LearningEngine.pendingReviewCount(restored, Subject.MATH))
+        val review = LearningEngine.buildReviewSession(Lang.EN, Subject.MATH, restored)
+
+        assertEquals(1, review.size)
+        assertTrue(review.single().isReview)
+        assertEquals(question.topic, review.single().topic)
+    }
+
+    @Test
     fun aMistakeIsScheduledAndCanBeRepeated() {
         val question = QuestionBank.build(Lang.RU, Subject.PHYSICS, 9).first()
         val now = 10_000L
@@ -67,8 +84,11 @@ class LearningEngineTest {
         assertTrue(memory.dueAtEpochMs > 2_000L)
 
         // A successful review clears the mistake badge but stays scheduled for later recall.
-        val dueAgain = recalled + (LearningEngine.skillKey(Subject.MATH, question) to memory.copy(dueAtEpochMs = 0L))
-        val nextRecall = LearningEngine.buildSession(Lang.RU, Subject.MATH, question.grade, dueAgain, count = 10, nowEpochMs = 3_000L)
+        val dueAgainAt = memory.dueAtEpochMs + 1L
+        val nextRecall = LearningEngine.buildSession(
+            Lang.RU, Subject.MATH, question.grade, recalled,
+            count = 10, nowEpochMs = dueAgainAt
+        )
         assertTrue(nextRecall.first().isReview)
         assertEquals(question.prompt, nextRecall.first().prompt)
     }
@@ -99,13 +119,100 @@ class LearningEngineTest {
     fun adaptiveSessionUsesDueReviewBeforeNewQuestions() {
         val question = QuestionBank.build(Lang.RU, Subject.MATH, 5).first()
         val state = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
-        val key = LearningEngine.skillKey(Subject.MATH, question)
-        val dueNow = state + (key to state.getValue(key).copy(dueAtEpochMs = 0L))
-
-        val session = LearningEngine.buildSession(Lang.RU, Subject.MATH, 5, dueNow, count = 10, nowEpochMs = 2_000L)
+        val now = 1_000L + 15 * 60_000L + 1L
+        val session = LearningEngine.buildSession(
+            Lang.RU, Subject.MATH, 5, state,
+            count = 10, nowEpochMs = now
+        )
         assertTrue(session.first().isReview)
         assertEquals(question.prompt, session.first().prompt)
         assertEquals(10, session.size)
         assertFalse(session.drop(1).any { it.prompt == question.prompt })
+    }
+
+    @Test
+    fun aLaterMistakeDoesNotDelayAnEarlierCard() {
+        val questions = QuestionBank.build(Lang.RU, Subject.MATH, 7).take(2)
+        val firstAnsweredAt = 1_000L
+        val secondAnsweredAt = firstAnsweredAt + 2 * 60_000L
+
+        var state = LearningEngine.recordAnswer(
+            emptyMap(), Subject.MATH, questions[0], false, firstAnsweredAt
+        )
+        state = LearningEngine.recordAnswer(
+            state, Subject.MATH, questions[1], false, secondAnsweredAt
+        )
+
+        val firstDueAt = firstAnsweredAt + 15 * 60_000L
+        val session = LearningEngine.buildSession(
+            Lang.RU, Subject.MATH, 7, state,
+            count = 2, nowEpochMs = firstDueAt + 1L
+        )
+
+        assertEquals(questions[0].prompt, session.first().prompt)
+        assertFalse(session.any { it.prompt == questions[1].prompt })
+    }
+
+    @Test
+    fun differentCurriculaKeepSeparateSkillHistory() {
+        val russian = QuestionBank.build(Lang.RU, Subject.MATH, 5).first()
+        val romanian = QuestionBank.build(
+            Lang.RU, Subject.MATH, 5,
+            curriculumCode = "RO",
+            curriculumGrade = 5,
+            examGoal = "BAC",
+            institutionType = "SCHOOL"
+        ).first()
+
+        assertEquals(russian.topic, romanian.topic)
+        val russianKey = LearningEngine.skillKey(Subject.MATH, russian)
+        val romanianKey = LearningEngine.skillKey(Subject.MATH, romanian)
+        assertTrue(russianKey != romanianKey)
+
+        var state = emptyMap<String, SkillMemory>()
+        state = LearningEngine.recordAnswer(state, Subject.MATH, russian, false, 1_000L)
+        state = LearningEngine.recordAnswer(state, Subject.MATH, romanian, false, 2_000L)
+
+        assertEquals(2, LearningEngine.pendingReviewCount(state, Subject.MATH))
+        val restored = LearningEngine.deserialize(LearningEngine.serialize(state))
+        assertEquals(2, LearningEngine.pendingReviewCount(restored, Subject.MATH))
+        val reviews = LearningEngine.buildReviewSession(Lang.EN, Subject.MATH, restored, count = 10)
+        assertEquals(2, reviews.size)
+        assertEquals(setOf("RU", "RO"), reviews.map { it.curriculumCode }.toSet())
+    }
+
+    @Test
+    fun reviewRestoresTheSameTaskAcrossLanguagesAndCurricula() {
+        val russian = QuestionBank.build(
+            Lang.RU, Subject.MATH, 5,
+            curriculumCode = "RO",
+            curriculumGrade = 5,
+            examGoal = "BAC",
+            institutionType = "SCHOOL"
+        ).first()
+        val english = QuestionBank.build(
+            Lang.EN, Subject.MATH, 5,
+            curriculumCode = "RO",
+            curriculumGrade = 5,
+            examGoal = "BAC",
+            institutionType = "SCHOOL"
+        ).first()
+
+        assertEquals(LearningEngine.questionKey(russian), LearningEngine.questionKey(english))
+
+        val recorded = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, russian, false, 1_000L)
+        val restored = LearningEngine.deserialize(LearningEngine.serialize(recorded))
+        val memory = restored.getValue(LearningEngine.skillKey(Subject.MATH, russian))
+
+        assertEquals("RO", memory.curriculumCode)
+        assertEquals(5, memory.curriculumGrade)
+        assertEquals("BAC", memory.examGoal)
+        assertEquals("SCHOOL", memory.institutionType)
+
+        val review = LearningEngine.buildReviewSession(Lang.EN, Subject.MATH, restored)
+        assertEquals(1, review.size)
+        assertEquals(english.prompt, review.single().prompt)
+        assertEquals(english.standard, review.single().standard)
+        assertEquals(english.examTracks, review.single().examTracks)
     }
 }

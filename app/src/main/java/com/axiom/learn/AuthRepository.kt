@@ -1,6 +1,7 @@
 package com.axiom.learn
 
 import android.content.Context
+import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.EmailAuthProvider
@@ -40,23 +41,31 @@ internal fun syncAxiomProfile(
     lessonsDone: Int,
     language: String,
     streak: Int,
-    skillState: String = ""
-) {
-    val user = auth?.currentUser ?: return
-    FirebaseFirestore.getInstance(auth.app)
+    skillState: String = "",
+    displayName: String = "",
+    avatarId: String = "alex",
+    educationFields: Map<String, Any> = emptyMap()
+): Task<Void>? {
+    val user = auth?.currentUser?.takeIf { !it.isAnonymous } ?: return null
+    val profile = mutableMapOf<String, Any>(
+        "xp" to xp,
+        "lessonsDone" to lessonsDone,
+        "language" to language,
+        "streak" to streak,
+        "skillState" to skillState,
+        "updatedAt" to FieldValue.serverTimestamp(),
+        "avatarId" to if (avatarId == "rina") "rina" else "alex"
+    )
+    displayName.trim().take(24).takeIf { it.isNotBlank() }?.let {
+        profile["displayName"] = it
+    }
+    educationFields.filterKeys {
+        it in setOf("educationCountry", "institutionType", "institutionName", "classLevel", "studyProgram", "studyLanguage", "examGoal")
+    }.forEach { (key, value) -> profile[key] = value }
+    return FirebaseFirestore.getInstance(auth.app)
         .collection("users")
         .document(user.uid)
-        .set(
-            mapOf(
-                "xp" to xp,
-                "lessonsDone" to lessonsDone,
-                "language" to language,
-                "streak" to streak,
-                "skillState" to skillState,
-                "updatedAt" to FieldValue.serverTimestamp()
-            ),
-            SetOptions.merge()
-        )
+        .set(profile, SetOptions.merge())
 }
 
 internal fun linkAxiomGuestToEmail(auth: FirebaseAuth, email: String, password: String) =

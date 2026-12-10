@@ -1,31 +1,62 @@
 name: Godot Desktop Export
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+
 on:
   push:
     branches: [ main ]
     paths:
       - 'engine/**'
       - '.github/workflows/godot-desktop.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'engine/**'
+      - '.github/workflows/godot-desktop.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   windows-export:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download Godot 4.4.1 and export templates
+
+      - name: Download Godot 4.7.2 and matching export templates
         run: |
-          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -O godot.zip
-          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O templates.tpz
+          set -euo pipefail
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -O godot.zip
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz -O templates.tpz
           unzip -q godot.zip -d godot-bin
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           unzip -q templates.tpz -d templates
-          cp -r templates/templates/* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
-          chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
+          cp -r templates/templates/* "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
+          chmod +x godot-bin/Godot_v4.7.2-stable_linux.x86_64
+
+      - name: Generate the desktop Firebase client configuration
+        env:
+          AXIOM_FIREBASE_API_KEY: ${{ secrets.AXIOM_FIREBASE_API_KEY }}
+          AXIOM_FIREBASE_PROJECT_ID: ${{ secrets.AXIOM_FIREBASE_PROJECT_ID }}
+        run: |
+          {
+            printf '[firebase]\n'
+            printf 'api_key="%s"\n' "$AXIOM_FIREBASE_API_KEY"
+            printf 'project_id="%s"\n' "$AXIOM_FIREBASE_PROJECT_ID"
+          } > engine/firebase_config.cfg
+
+      - name: Import project and parse scripts
+        run: godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --editor --path engine --quit
+
       - name: Export Windows desktop build
         run: |
           mkdir -p engine/build
-          godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path engine --export-release "Windows Desktop" build/Axiom.exe
+          godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path engine --export-release "Windows Desktop" build/Axiom.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: axiom-windows-desktop

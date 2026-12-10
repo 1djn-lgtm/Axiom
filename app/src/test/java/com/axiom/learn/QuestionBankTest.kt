@@ -6,18 +6,18 @@ import org.junit.Test
 
 class QuestionBankTest {
     @Test
-    fun eachSubjectHasAtLeastFiveHundredTasks() {
+    fun eachSubjectHasEightHundredFortyTasks() {
         val mathCount = (1..14).sumOf { QuestionBank.build(Lang.RU, Subject.MATH, it).size }
         val physicsCount = (1..14).sumOf { QuestionBank.build(Lang.RU, Subject.PHYSICS, it).size }
-        assertEquals(700, mathCount)
-        assertEquals(700, physicsCount)
+        assertEquals(840, mathCount)
+        assertEquals(840, physicsCount)
     }
 
     @Test
-    fun everyLevelHasFiftyQuestionsPerSubject() {
+    fun everyLevelHasSixtyQuestionsPerSubject() {
         for (grade in 1..14) {
-            assertEquals(50, QuestionBank.build(Lang.RU, Subject.MATH, grade).size)
-            assertEquals(50, QuestionBank.build(Lang.RU, Subject.PHYSICS, grade).size)
+            assertEquals(60, QuestionBank.build(Lang.RU, Subject.MATH, grade).size)
+            assertEquals(60, QuestionBank.build(Lang.RU, Subject.PHYSICS, grade).size)
         }
     }
 
@@ -49,6 +49,50 @@ class QuestionBankTest {
             for (subject in Subject.values()) {
                 val observed = QuestionBank.build(Lang.RU, subject, grade).map { it.difficulty }.toSet()
                 assertEquals(expected, observed)
+            }
+        }
+    }
+
+    @Test
+    fun newAppliedTaskFamiliesAreIncludedAtEveryLevel() {
+        for (grade in 1..14) {
+            assertTrue(QuestionBank.build(Lang.RU, Subject.MATH, grade).any { it.topic == "word_problem" })
+            assertTrue(QuestionBank.build(Lang.RU, Subject.PHYSICS, grade).any { it.topic == "experiment" })
+        }
+    }
+
+    @Test
+    fun educationProfileUsesRomanianAndInternationalCurriculumTags() {
+        val romanian = QuestionBank.build(Lang.RU, Subject.MATH, 11, "RO", 12, "BAC").first()
+        val international = QuestionBank.build(Lang.EN, Subject.PHYSICS, 8, "INTL", 8, "IB").first()
+        assertTrue(romanian.standard.startsWith("RO-UPPER-SECONDARY"))
+        assertTrue("RO-BACCALAUREATE-PRACTICE" in romanian.examTracks)
+        assertTrue(international.standard.startsWith("INTL-GRADE"))
+        assertTrue("IB-STYLE-PRACTICE" in international.examTracks)
+    }
+
+    @Test
+    fun collegeAndUniversityBanksKeepInstitutionSpecificStandardTags() {
+        val college = QuestionBank.build(Lang.RU, Subject.MATH, 12, "RO", 2, "BAC", "COLLEGE").first()
+        val university = QuestionBank.build(Lang.EN, Subject.PHYSICS, 13, "RU", 4, "UNIVERSITY", "UNIVERSITY").first()
+        assertEquals("RO-VET-COURSE-2", college.standard)
+        assertEquals("RU-UNIVERSITY-YEAR-4", university.standard)
+        assertTrue("RO-VET-CURRICULUM" in college.examTracks)
+        assertTrue("UNIVERSITY-CURRICULUM" in university.examTracks)
+    }
+
+    @Test
+    fun taskIdsAreUniqueAndStableAcrossInterfaceLanguages() {
+        for (subject in Subject.values()) {
+            for (grade in 1..14) {
+                val russian = QuestionBank.build(Lang.RU, subject, grade)
+                val english = QuestionBank.build(Lang.EN, subject, grade)
+                val russianIds = russian.map { it.questionId }
+                val englishIds = english.map { it.questionId }
+
+                assertEquals(russian.size, russianIds.toSet().size)
+                assertTrue(russianIds.all { it.isNotBlank() })
+                assertEquals(russianIds.toSet(), englishIds.toSet())
             }
         }
     }
