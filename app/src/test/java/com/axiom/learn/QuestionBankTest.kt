@@ -63,7 +63,7 @@ class QuestionBankTest {
 
     @Test
     fun educationProfileUsesRomanianAndInternationalCurriculumTags() {
-        val romanian = QuestionBank.build(Lang.RO, Subject.MATH, 11, "RO", 12, "BAC").first()
+        val romanian = QuestionBank.build(Lang.RU, Subject.MATH, 11, "RO", 12, "BAC").first()
         val international = QuestionBank.build(Lang.EN, Subject.PHYSICS, 8, "INTL", 8, "IB").first()
         assertTrue(romanian.standard.startsWith("RO-UPPER-SECONDARY"))
         assertTrue("RO-BACCALAUREATE-PRACTICE" in romanian.examTracks)
