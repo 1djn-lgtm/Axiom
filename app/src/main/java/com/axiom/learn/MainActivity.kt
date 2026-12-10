@@ -1374,9 +1374,10 @@ private fun PathScreen(
     streak: Int,
     dailyDone: Int,
     dailyGoal: Int,
-    grade: Int,
-    onGrade: (Int) -> Unit,
-    onStart: (Subject) -> Unit
+    educationProfile: EducationProfile,
+    onEducationProfileChange: (EducationProfile) -> Unit,
+    onStart: (Subject) -> Unit,
+    onStartHomework: (Subject) -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -1456,76 +1457,66 @@ private fun PathScreen(
         }
         item {
             SectionTitle(
-                tr(lang, "Выбери свой уровень", "Choose your level", "选择你的学习阶段"),
-                tr(lang, "Школа • колледж • университет", "School • college • university", "学校 • 大学 • 高等教育")
+                tr(lang, "Учебное заведение и программа", "School and study programme", "学校与学习计划"),
+                tr(lang, "Выбери систему, учреждение и свой класс / курс", "Choose your curriculum, institution and grade / year", "选择课程体系、学校类型和年级")
             )
         }
         item {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                (1..11).forEach { number ->
-                    FilterChip(
-                        selected = grade == number,
-                        onClick = { onGrade(number) },
-                        label = { Text(number.toString(), fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AxiomGreen,
-                            selectedLabelColor = Color.White
-                        )
-                    )
-                }
-                FilterChip(selected = grade == 12, onClick = { onGrade(12) }, label = { Text(tr(lang, "Колледж", "College", "学院")) })
-                FilterChip(selected = grade == 13, onClick = { onGrade(13) }, label = { Text(tr(lang, "ВУЗ", "University", "大学")) })
-                FilterChip(selected = grade == 14, onClick = { onGrade(14) }, label = { Text(tr(lang, "Олимп", "Olympiad", "竞赛")) })
-            }
-        }
-        item {
-            Text(
-                when (grade) {
-                    in 1..11 -> tr(lang, "$grade класс", "Grade $grade", "$grade 年级")
-                    12 -> tr(lang, "Колледж", "College", "学院")
-                    13 -> tr(lang, "Университет", "University", "大学")
-                    else -> tr(lang, "Олимпиадный уровень", "Olympiad track", "竞赛进阶")
-                },
-                color = AxiomInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
+            EducationProfileCard(
+                lang = lang,
+                profile = educationProfile,
+                onChange = onEducationProfileChange
             )
-            Text(
-                tr(lang, "Твой маршрут обучения", "Your learning path", "你的学习路线"),
-                color = AxiomMuted, fontSize = 12.sp
-            )
-            Text(
-                when {
-                    grade in 1..4 -> tr(lang, "ФГОС • начальное общее образование (НОО)", "Russian FGOS • primary general education", "俄罗斯联邦标准 • 小学阶段")
-                    grade in 5..9 -> tr(lang, "ФГОС • основное общее образование (ООО)", "Russian FGOS • basic general education", "俄罗斯联邦标准 • 基础教育阶段")
-                    grade in 10..11 -> tr(lang, "ФГОС • среднее общее образование (СОО)", "Russian FGOS • secondary general education", "俄罗斯联邦标准 • 中学阶段")
-                    grade == 12 -> tr(lang, "Российское СПО • фундаментальная подготовка", "Russian vocational college pathway", "俄罗斯职业教育基础课程")
-                    grade == 13 -> tr(lang, "Университетская подготовка", "University pathway", "大学课程")
-                    else -> tr(lang, "Олимпиадная подготовка", "Olympiad pathway", "竞赛课程")
-                },
-                color = AxiomBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold
-            )
-            if (grade == 9 || grade == 10 || grade == 11) {
-                Text(
-                    when (grade) {
-                        9 -> tr(lang, "Экзаменационный маршрут: ОГЭ • 2027", "Exam pathway: OGE • 2027", "考试路线：OGE • 2027")
-                        10 -> tr(lang, "Экзаменационный маршрут: подготовка к ЕГЭ", "Exam pathway: EGE preparation", "考试路线：EGE 备考")
-                        else -> tr(lang, "ЕГЭ • 2027: базовая / профильная математика и физика", "EGE • 2027: basic / advanced mathematics and physics", "EGE • 2027：基础 / 高级数学与物理")
-                    },
-                    color = AxiomMuted, fontSize = 10.sp
-                )
-            }
         }
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, AxiomLine)
             ) {
-                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.AutoAwesome, null, tint = AxiomBlue)
-                    Spacer(Modifier.width(10.dp))
-                    Text(gradeOverview(lang, grade), color = AxiomInk, fontSize = 12.sp, lineHeight = 17.sp)
+                Column(
+                    Modifier.fillMaxWidth().padding(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Assignment, null, tint = AxiomOrange)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            tr(lang, "Домашнее задание от Axiom", "Axiom homework", "Axiom 作业"),
+                            color = AxiomInk, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Text(
+                        tr(
+                            lang,
+                            "Получи отдельный набор из 15 задач по выбранному классу, стране и учебной цели.",
+                            "Generate a separate 15-question assignment for your selected grade, country and learning goal.",
+                            "根据所选年级、国家和学习目标生成 15 道独立练习。"
+                        ),
+                        color = AxiomMuted, fontSize = 11.sp, lineHeight = 16.sp
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onStartHomework(Subject.MATH) },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8650F5))
+                        ) {
+                            Icon(Icons.Filled.Calculate, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(tr(lang, "Математика", "Maths", "数学"), fontSize = 11.sp)
+                        }
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = { onStartHomework(Subject.PHYSICS) },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF287EB8))
+                        ) {
+                            Icon(Icons.Filled.Science, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(tr(lang, "Физика", "Physics", "物理"), fontSize = 11.sp)
+                        }
+                    }
                 }
             }
         }
