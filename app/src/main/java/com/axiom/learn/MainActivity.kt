@@ -92,6 +92,13 @@ private val REMINDER_MINUTE_KEY = intPreferencesKey("reminder_minute")
 private val DAILY_GOAL_KEY = intPreferencesKey("daily_goal")
 private val PROFILE_NAME_KEY = stringPreferencesKey("profile_name")
 private val AVATAR_KEY = stringPreferencesKey("profile_avatar")
+private val EDUCATION_COUNTRY_KEY = stringPreferencesKey("education_country")
+private val INSTITUTION_TYPE_KEY = stringPreferencesKey("institution_type")
+private val INSTITUTION_NAME_KEY = stringPreferencesKey("institution_name")
+private val EDUCATION_LEVEL_KEY = intPreferencesKey("education_level")
+private val STUDY_PROGRAM_KEY = stringPreferencesKey("study_program")
+private val STUDY_LANGUAGE_KEY = stringPreferencesKey("study_language")
+private val EXAM_GOAL_KEY = stringPreferencesKey("exam_goal")
 
 private fun dayStamp(offset: Int = 0): String {
     val calendar = Calendar.getInstance()
@@ -208,6 +215,8 @@ class MainActivity : ComponentActivity() {
             var accountLoading by remember { mutableStateOf(false) }
             var hearts by remember { mutableIntStateOf(5) }
             var selectedGrade by remember { mutableIntStateOf(1) }
+            var educationProfile by remember { mutableStateOf(EducationProfile()) }
+            var activeIsHomework by remember { mutableStateOf(false) }
             var lessonActive by remember { mutableStateOf(false) }
             var activeSubject by remember { mutableStateOf(Subject.MATH) }
             var activeGrade by remember { mutableIntStateOf(1) }
@@ -268,7 +277,43 @@ class MainActivity : ComponentActivity() {
                         latest[STREAK_KEY] ?: streak,
                         latest[SKILL_STATE_KEY] ?: "",
                         safeName,
-                        avatarId
+                        avatarId,
+                        educationProfile.cloudFields()
+                    )
+                }
+            }
+
+            var educationSyncJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+            fun updateEducationProfile(updated: EducationProfile) {
+                val safe = updated.normalized()
+                educationProfile = safe
+                selectedGrade = safe.learningGrade
+                scope.launch {
+                    applicationContext.axiomStore.edit { prefs ->
+                        prefs[EDUCATION_COUNTRY_KEY] = safe.countryCode
+                        prefs[INSTITUTION_TYPE_KEY] = safe.institutionType
+                        prefs[INSTITUTION_NAME_KEY] = safe.institutionName
+                        prefs[EDUCATION_LEVEL_KEY] = safe.classLevel
+                        prefs[STUDY_PROGRAM_KEY] = safe.studyProgram
+                        prefs[STUDY_LANGUAGE_KEY] = safe.studyLanguage
+                        prefs[EXAM_GOAL_KEY] = safe.examGoal
+                    }
+                }
+                educationSyncJob?.cancel()
+                educationSyncJob = scope.launch {
+                    kotlinx.coroutines.delay(750)
+                    val latest = applicationContext.axiomStore.data.first()
+                    syncAxiomProfile(
+                        firebaseAuth,
+                        latest[XP_KEY] ?: 0,
+                        latest[DONE_KEY] ?: 0,
+                        latest[LANG_KEY] ?: language.name,
+                        latest[STREAK_KEY] ?: 0,
+                        latest[SKILL_STATE_KEY] ?: "",
+                        latest[PROFILE_NAME_KEY] ?: profileName,
+                        latest[AVATAR_KEY] ?: avatarId,
+                        safe.cloudFields()
                     )
                 }
             }
@@ -287,7 +332,8 @@ class MainActivity : ComponentActivity() {
                         latest[STREAK_KEY] ?: 0,
                         latest[SKILL_STATE_KEY] ?: "",
                         latest[PROFILE_NAME_KEY] ?: profileName,
-                        safeId
+                        safeId,
+                        educationProfile.cloudFields()
                     )
                 }
             }
@@ -331,15 +377,30 @@ class MainActivity : ComponentActivity() {
                 ).show()
             }
 
-            fun startLesson(subject: Subject, grade: Int, reviewOnly: Boolean = false) {
+            fun startLesson(
+                subject: Subject,
+                grade: Int,
+                reviewOnly: Boolean = false,
+                homework: Boolean = false
+            ) {
                 val questions = if (reviewOnly) {
                     LearningEngine.buildReviewSession(language, subject, engineState)
                 } else {
-                    LearningEngine.buildSession(language, subject, grade, engineState)
+                    LearningEngine.buildSession(
+                        language,
+                        subject,
+                        grade,
+                        engineState,
+                        count = if (homework) 15 else 10,
+                        curriculumCode = educationProfile.countryCode,
+                        curriculumGrade = educationProfile.curriculumGrade,
+                        examGoal = educationProfile.examGoal
+                    )
                 }
                 if (questions.isNotEmpty()) {
                     activeSubject = subject
                     activeGrade = grade
+                    activeIsHomework = homework
                     activeQuestions = questions
                     questionIndex = 0
                     selectedAnswer = -1
@@ -374,6 +435,16 @@ class MainActivity : ComponentActivity() {
                     guestId = prefs[GUEST_ID_KEY] ?: ""
                     profileName = prefs[PROFILE_NAME_KEY].orEmpty()
                     avatarId = prefs[AVATAR_KEY]?.takeIf { it in setOf("alex", "rina") } ?: "alex"
+                    educationProfile = EducationProfile(
+                        countryCode = prefs[EDUCATION_COUNTRY_KEY] ?: "RU",
+                        institutionType = prefs[INSTITUTION_TYPE_KEY] ?: "SCHOOL",
+                        institutionName = prefs[INSTITUTION_NAME_KEY].orEmpty(),
+                        classLevel = prefs[EDUCATION_LEVEL_KEY] ?: 1,
+                        studyProgram = prefs[STUDY_PROGRAM_KEY] ?: "GENERAL",
+                        studyLanguage = prefs[STUDY_LANGUAGE_KEY] ?: "RU",
+                        examGoal = prefs[EXAM_GOAL_KEY] ?: "NONE"
+                    ).normalized()
+                    selectedGrade = educationProfile.learningGrade
                     lessonsDone = prefs[DONE_KEY] ?: 0
                     language = when (prefs[LANG_KEY]) {
                         "EN" -> Lang.EN
@@ -557,9 +628,10 @@ class MainActivity : ComponentActivity() {
                                         streak = streak,
                                         dailyDone = dailyDone,
                                         dailyGoal = appSettings.dailyGoal,
-                                        grade = selectedGrade,
-                                        onGrade = { selectedGrade = it },
-                                        onStart = { subject -> startLesson(subject, selectedGrade) }
+                                        educationProfile = educationProfile,
+                                        onEducationProfileChange = ::updateEducationProfile,
+                                        onStart = { subject -> startLesson(subject, educationProfile.learningGrade) },
+                                        onStartHomework = { subject -> startLesson(subject, educationProfile.learningGrade, homework = true) }
                                     )
                                     Tab.PRACTICE -> PracticeScreen(
                                         lang = language,
@@ -785,11 +857,18 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         },
-                        title = { Text(tr(language, "Урок пройден!", "Lesson complete!", "课程完成！")) },
+                        title = { Text(
+                            if (activeIsHomework) tr(language, "Домашнее задание выполнено!", "Homework completed!", "作业完成！")
+                            else tr(language, "Урок пройден!", "Lesson complete!", "课程完成！")
+                        ) },
                         text = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("+100 XP", color = AxiomGreenDark, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                                Text(tr(language, "Финн гордится тобой. Ещё один шаг к большой цели!", "Alex and Rina are proud of you. One more step toward your goal!", "Alex 和 Rina 为你感到骄傲！你又向目标迈进了一步！"), color = AxiomMuted, textAlign = TextAlign.Center)
+                                Text(
+                                    if (activeIsHomework) tr(language, "Ты выполнил расширенный набор из 15 заданий по своей учебной программе.", "You completed an extended 15-task set tailored to your study profile.", "你已完成根据学习档案生成的 15 道扩展练习。")
+                                    else tr(language, "Алекс и Рина гордятся тобой. Ещё один шаг к большой цели!", "Alex and Rina are proud of you. One more step toward your goal!", "Alex 和 Rina 为你感到骄傲！你又向目标迈进了一步！"),
+                                    color = AxiomMuted, textAlign = TextAlign.Center
+                                )
                             }
                         },
                         confirmButton = {
@@ -1039,7 +1118,8 @@ class MainActivity : ComponentActivity() {
                                                     scope.launch {
                                                         syncAxiomProfile(
                                                             firebaseAuth, xp, lessonsDone, language.name, streak,
-                                                            LearningEngine.serialize(engineState), profileName, avatarId
+                                                            LearningEngine.serialize(engineState), profileName, avatarId,
+                                                            educationProfile.cloudFields()
                                                         )
                                                     }
                                                     accountMessage = tr(language, "Аккаунт создан и привязан. Мы отправили письмо для подтверждения почты.", "Account created and linked. A verification email has been sent.", "账户已创建并关联。验证邮件已发送。")
@@ -1060,6 +1140,13 @@ class MainActivity : ComponentActivity() {
                                                                     document.getString("avatarId")?.takeIf { it in setOf("alex", "rina") }?.let { cloudAvatar ->
                                                                         if (prefs[AVATAR_KEY].isNullOrBlank()) prefs[AVATAR_KEY] = cloudAvatar
                                                                     }
+                                                                    document.getString("educationCountry")?.let { prefs[EDUCATION_COUNTRY_KEY] = it }
+                                                                    document.getString("institutionType")?.let { prefs[INSTITUTION_TYPE_KEY] = it }
+                                                                    document.getString("institutionName")?.let { prefs[INSTITUTION_NAME_KEY] = it }
+                                                                    document.getLong("classLevel")?.toInt()?.let { prefs[EDUCATION_LEVEL_KEY] = it }
+                                                                    document.getString("studyProgram")?.let { prefs[STUDY_PROGRAM_KEY] = it }
+                                                                    document.getString("studyLanguage")?.let { prefs[STUDY_LANGUAGE_KEY] = it }
+                                                                    document.getString("examGoal")?.let { prefs[EXAM_GOAL_KEY] = it }
                                                                     val cloudSkills = document.getString("skillState")
                                                                     if (prefs[SKILL_STATE_KEY].isNullOrBlank() && !cloudSkills.isNullOrBlank()) {
                                                                         prefs[SKILL_STATE_KEY] = cloudSkills
@@ -1071,10 +1158,21 @@ class MainActivity : ComponentActivity() {
                                                                 streak = restored[STREAK_KEY] ?: 0
                                                                 engineState = LearningEngine.deserialize(restored[SKILL_STATE_KEY])
                                                                 profileName = restored[PROFILE_NAME_KEY].orEmpty()
+                                                                educationProfile = EducationProfile(
+                                                                    countryCode = restored[EDUCATION_COUNTRY_KEY] ?: "RU",
+                                                                    institutionType = restored[INSTITUTION_TYPE_KEY] ?: "SCHOOL",
+                                                                    institutionName = restored[INSTITUTION_NAME_KEY].orEmpty(),
+                                                                    classLevel = restored[EDUCATION_LEVEL_KEY] ?: 1,
+                                                                    studyProgram = restored[STUDY_PROGRAM_KEY] ?: "GENERAL",
+                                                                    studyLanguage = restored[STUDY_LANGUAGE_KEY] ?: "RU",
+                                                                    examGoal = restored[EXAM_GOAL_KEY] ?: "NONE"
+                                                                ).normalized()
+                                                                selectedGrade = educationProfile.learningGrade
                                                                 syncAxiomProfile(
                                                                     firebaseAuth, xp, lessonsDone,
                                                                     restored[LANG_KEY] ?: language.name, streak,
-                                                                    LearningEngine.serialize(engineState), profileName, avatarId
+                                                                    LearningEngine.serialize(engineState), profileName, avatarId,
+                                                                    educationProfile.cloudFields()
                                                                 )
                                                                 showAccountInfo = false
                                                                 accountPassword = ""
