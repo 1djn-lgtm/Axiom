@@ -19,6 +19,13 @@ service cloud.firestore {
           'desktopSkillState',
           'displayName',
           'avatarId',
+          'educationCountry',
+          'institutionType',
+          'institutionName',
+          'classLevel',
+          'studyProgram',
+          'studyLanguage',
+          'examGoal',
           'updatedAt'
         ])
         && data.keys().hasAll([
@@ -43,6 +50,13 @@ service cloud.firestore {
         && data.skillState is string
         && data.skillState.size() <= 250000
         && data.avatarId in ['alex', 'rina']
+        && (!('educationCountry' in data) || data.educationCountry in ['RU', 'RO', 'INTL'])
+        && (!('institutionType' in data) || data.institutionType in ['SCHOOL', 'LYCEUM', 'COLLEGE', 'UNIVERSITY', 'TUTORING', 'HOME'])
+        && (!('institutionName' in data) || (data.institutionName is string && data.institutionName.size() <= 100))
+        && (!('classLevel' in data) || (data.classLevel is int && data.classLevel >= 0 && data.classLevel <= 12))
+        && (!('studyProgram' in data) || data.studyProgram in ['GENERAL', 'SCIENCE', 'TECH', 'HUMANITIES', 'ECONOMICS', 'ARTS', 'VOCATIONAL'])
+        && (!('studyLanguage' in data) || data.studyLanguage in ['RU', 'RO', 'EN', 'OTHER'])
+        && (!('examGoal' in data) || data.examGoal in ['NONE', 'SCHOOL', 'OGE_EGE', 'BAC', 'IB', 'OLYMPIAD', 'UNIVERSITY'])
         && data.updatedAt is timestamp
         && (!('displayName' in data)
           || (data.displayName is string && data.displayName.size() <= 24))
