@@ -28,7 +28,7 @@ class LearningEngineTest {
         val state = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
         val serializedV4 = LearningEngine.serialize(state)
         val legacyRows = serializedV4.lineSequence().drop(1).map { it.substringBeforeLast('|') }
-        val serializedV3 = (listOf("v3") + legacyRows.toList()).joinToString("\\n")
+        val serializedV3 = (listOf("v3") + legacyRows.toList()).joinToString("\n")
 
         val restored = LearningEngine.deserialize(serializedV3)
         assertEquals(1, LearningEngine.pendingReviewCount(restored, Subject.MATH))
