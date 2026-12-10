@@ -829,7 +829,7 @@ class MainActivity : ComponentActivity() {
                                                     scope.launch {
                                                         syncAxiomProfile(
                                                             firebaseAuth, xp, lessonsDone, language.name, streak,
-                                                            LearningEngine.serialize(engineState)
+                                                            LearningEngine.serialize(engineState), profileName
                                                         )
                                                     }
                                                     accountMessage = tr(language, "Аккаунт создан и привязан. Мы отправили письмо для подтверждения почты.", "Account created and linked. A verification email has been sent.", "账户已创建并关联。验证邮件已发送。")
@@ -844,6 +844,9 @@ class MainActivity : ComponentActivity() {
                                                                     prefs[DONE_KEY] = maxOf(prefs[DONE_KEY] ?: 0, document.getLong("lessonsDone")?.toInt() ?: 0)
                                                                     prefs[STREAK_KEY] = maxOf(prefs[STREAK_KEY] ?: 0, document.getLong("streak")?.toInt() ?: 0)
                                                                     document.getString("language")?.let { prefs[LANG_KEY] = it }
+                                                                    document.getString("displayName")?.takeIf { it.isNotBlank() }?.let { cloudName ->
+                                                                        if (prefs[PROFILE_NAME_KEY].isNullOrBlank()) prefs[PROFILE_NAME_KEY] = cloudName.take(24)
+                                                                    }
                                                                     val cloudSkills = document.getString("skillState")
                                                                     if (prefs[SKILL_STATE_KEY].isNullOrBlank() && !cloudSkills.isNullOrBlank()) {
                                                                         prefs[SKILL_STATE_KEY] = cloudSkills
@@ -854,10 +857,11 @@ class MainActivity : ComponentActivity() {
                                                                 lessonsDone = restored[DONE_KEY] ?: 0
                                                                 streak = restored[STREAK_KEY] ?: 0
                                                                 engineState = LearningEngine.deserialize(restored[SKILL_STATE_KEY])
+                                                                profileName = restored[PROFILE_NAME_KEY].orEmpty()
                                                                 syncAxiomProfile(
                                                                     firebaseAuth, xp, lessonsDone,
                                                                     restored[LANG_KEY] ?: language.name, streak,
-                                                                    LearningEngine.serialize(engineState)
+                                                                    LearningEngine.serialize(engineState), profileName
                                                                 )
                                                                 showAccountInfo = false
                                                                 accountPassword = ""
@@ -1462,6 +1466,8 @@ private fun ProfileScreen(
     xp: Int,
     done: Int,
     guestId: String,
+    displayName: String,
+    avatarId: String,
     accountLabel: String,
     onAccountInfo: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1487,7 +1493,12 @@ private fun ProfileScreen(
                             color = Color(0xFF9FE8D6), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
                         )
                         Text(
-                            tr(lang, "Привет, исследователь!", "Hello, explorer!", "你好，探索者！"),
+                            tr(
+                                lang,
+                                "Привет, ${displayName.ifBlank { "исследователь" }}!",
+                                "Hello, ${displayName.ifBlank { "explorer" }}!",
+                                "你好，${displayName.ifBlank { "探索者" }}！"
+                            ),
                             color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black
                         )
                         Text(
@@ -1495,7 +1506,12 @@ private fun ProfileScreen(
                             color = Color(0xFFD7E7F3), fontSize = 11.sp, lineHeight = 16.sp
                         )
                     }
-                    AxiomMascot(Modifier.size(112.dp), owl = false, mood = AxiomMascotMood.CELEBRATE)
+                    AxiomMascot(
+                        Modifier.size(112.dp),
+                        owl = avatarId == "nova",
+                        orbit = avatarId == "orbit",
+                        mood = AxiomMascotMood.CELEBRATE
+                    )
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 15.dp),
@@ -1515,7 +1531,11 @@ private fun ProfileScreen(
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AxiomMascot(Modifier.size(62.dp), owl = true)
+                        AxiomMascot(
+                            Modifier.size(62.dp),
+                            owl = avatarId == "nova",
+                            orbit = avatarId == "orbit"
+                        )
                         Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(accountLabel, color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                             Text(
