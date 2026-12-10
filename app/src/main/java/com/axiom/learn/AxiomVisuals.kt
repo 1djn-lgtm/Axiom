@@ -79,7 +79,7 @@ internal fun AxiomHero(
             .background(Color(0xFF17102F))
     ) {
         Image(
-            painter = painterResource(R.drawable.axiom_heroes),
+            painter = painterResource(if (female) R.drawable.axiom_avatar_rina else R.drawable.axiom_avatar_alex),
             contentDescription = if (female) "Rina, Axiom companion" else "Alex, Axiom companion",
             modifier = Modifier
                 .fillMaxSize()
@@ -90,7 +90,6 @@ internal fun AxiomHero(
                     scaleY = if (animationsEnabled) 1.025f else 1f
                 },
             contentScale = ContentScale.Crop,
-            alignment = if (female) Alignment.CenterEnd else Alignment.CenterStart
         )
         Box(
             Modifier
