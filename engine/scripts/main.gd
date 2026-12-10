@@ -488,6 +488,8 @@ func _show_account_popup() -> void:
         avatar_is_rina = false
         avatar.texture = AlexAvatarTexture
         _save_progress()
+        if cloud_client.is_authenticated():
+            call_deferred("_sync_cloud_profile")
     )
     avatar_row.add_child(alex_button)
     var rina_button := _action_button("Рина", Color("#352052"))
@@ -495,6 +497,8 @@ func _show_account_popup() -> void:
         avatar_is_rina = true
         avatar.texture = RinaAvatarTexture
         _save_progress()
+        if cloud_client.is_authenticated():
+            call_deferred("_sync_cloud_profile")
     )
     avatar_row.add_child(rina_button)
     box.add_child(avatar_row)
@@ -520,7 +524,10 @@ func _show_account_popup() -> void:
         profile_name = name_input.text.strip_edges().substr(0, 24)
         _save_progress()
         if cloud_client.is_authenticated():
-            call_deferred("_sync_cloud_profile")
+            var saved: Dictionary = await _sync_cloud_profile()
+            if not saved.ok:
+                message.text = "Локально сохранено; облако: " + str(saved.get("error", "ошибка"))
+                return
         message.text = "Профиль сохранён."
     )
     box.add_child(save_profile)
@@ -551,19 +558,24 @@ func _show_account_popup() -> void:
         box.add_child(sync_button)
         var sign_out_button := _action_button("Выйти из аккаунта", Color("#3A263A"))
         sign_out_button.pressed.connect(func():
-            cloud_client.sign_out()
-            _load_guest_progress()
-            message.text = "Вы вышли. Гостевой профиль снова активен."
-            sign_in_button.disabled = not configured
-            create_button.disabled = not configured
-            reset_button.disabled = not configured
-            email_input.editable = true
-            email_input.text = ""
-            password_input.text = ""
+            _account_sign_out(
+                message,
+                sign_in_button,
+                create_button,
+                reset_button,
+                email_input,
+                password_input
+            )
         )
         box.add_child(sign_out_button)
+
         var delete_button := _action_button("Удалить аккаунт", Color("#582834"))
-        delete_button.pressed.connect(func(): _account_delete(message))
+        var delete_confirmation := ConfirmationDialog.new()
+        delete_confirmation.title = "Удалить аккаунт Axiom?"
+        delete_confirmation.dialog_text = "Будут удалены учётная запись Firebase и облачный профиль. Локальный гостевой профиль останется на этом компьютере."
+        delete_confirmation.confirmed.connect(func(): _account_delete(message))
+        add_child(delete_confirmation)
+        delete_button.pressed.connect(func(): delete_confirmation.popup_centered())
         box.add_child(delete_button)
 
     var close_button := _action_button("Готово", Color("#24183D"))
@@ -636,6 +648,29 @@ func _account_send_verification(message: Label) -> void:
     message.text = "Отправляем письмо…"
     var response: Dictionary = await cloud_client.send_verification_email()
     message.text = "Письмо подтверждения отправлено." if response.ok else str(response.get("error", "Не удалось отправить письмо."))
+
+func _account_sign_out(
+    message: Label,
+    sign_in_button: Button,
+    create_button: Button,
+    reset_button: Button,
+    email_input: LineEdit,
+    password_input: LineEdit
+) -> void:
+    message.text = "Сохраняем облачный прогресс перед выходом…"
+    var saved: Dictionary = await _sync_cloud_profile()
+    if not saved.ok:
+        message.text = "Не удалось сохранить прогресс. Выход отменён: " + str(saved.get("error", ""))
+        return
+    cloud_client.sign_out()
+    _load_guest_progress()
+    message.text = "Вы вышли. Гостевой профиль снова активен."
+    sign_in_button.disabled = false
+    create_button.disabled = false
+    reset_button.disabled = false
+    email_input.editable = true
+    email_input.text = ""
+    password_input.text = ""
 
 func _account_delete(message: Label) -> void:
     message.text = "Удаляем аккаунт и облачный профиль…"
@@ -1058,9 +1093,9 @@ func _save_progress() -> void:
     _refresh_stats()
     _refresh_profile_header()
 
-func _sync_cloud_profile() -> void:
+func _sync_cloud_profile() -> Dictionary:
     if cloud_client == null or not cloud_client.is_authenticated():
-        return
+        return {"ok": false, "error": "Нет активного аккаунта."}
     var response: Dictionary = await cloud_client.sync_profile(
         xp,
         completed,
@@ -1072,6 +1107,7 @@ func _sync_cloud_profile() -> void:
     )
     if not response.ok:
         status_label.text = "Облачная синхронизация: " + str(response.get("error", "ошибка"))
+    return response
 
 func _math_questions() -> Array[Dictionary]:
     return [
