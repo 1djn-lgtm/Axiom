@@ -17,7 +17,11 @@ internal data class SkillMemory(
     val intervalMinutes: Int,
     val dueAtEpochMs: Long,
     val reviewQuestionKeys: String,
-    val mistakeQuestionKeys: String
+    val mistakeQuestionKeys: String,
+    val curriculumCode: String = "RU",
+    val curriculumGrade: Int = grade,
+    val examGoal: String = "NONE",
+    val institutionType: String = "SCHOOL"
 )
 
 /**
@@ -25,7 +29,7 @@ internal data class SkillMemory(
  * It tracks skill-level accuracy, adapts difficulty and schedules retrieval practice.
  */
 internal object LearningEngine {
-    private const val FORMAT_VERSION = "v2"
+    private const val FORMAT_VERSION = "v3"
     private const val MINUTE_MS = 60_000L
     private const val SESSION_SIZE = 10
 
@@ -33,6 +37,10 @@ internal object LearningEngine {
         "${subject.name}:${question.grade}:${question.topic}"
 
     fun questionKey(question: Question): String =
+        question.questionId.takeIf { it.isNotBlank() }
+            ?: legacyQuestionKey(question)
+
+    private fun legacyQuestionKey(question: Question): String =
         "${question.grade}~${question.topic}~${question.prompt.hashCode()}"
 
     fun pendingReviewCount(state: Map<String, SkillMemory>, subject: Subject): Int =
@@ -99,7 +107,11 @@ internal object LearningEngine {
             intervalMinutes = intervalMinutes,
             dueAtEpochMs = nowEpochMs + intervalMinutes * MINUTE_MS,
             reviewQuestionKeys = nextReviewKeys.joinToString(","),
-            mistakeQuestionKeys = nextMistakeKeys.joinToString(",")
+            mistakeQuestionKeys = nextMistakeKeys.joinToString(","),
+            curriculumCode = question.curriculumCode,
+            curriculumGrade = question.curriculumGrade,
+            examGoal = question.examGoal,
+            institutionType = question.institutionType
         )
         return state + (key to memory)
     }
@@ -187,7 +199,11 @@ internal object LearningEngine {
                 memory.intervalMinutes.toString(),
                 memory.dueAtEpochMs.toString(),
                 encode(memory.reviewQuestionKeys),
-                encode(memory.mistakeQuestionKeys)
+                encode(memory.mistakeQuestionKeys),
+                encode(memory.curriculumCode),
+                memory.curriculumGrade.toString(),
+                encode(memory.examGoal),
+                encode(memory.institutionType)
             ).joinToString("|")
         }
         return (listOf(FORMAT_VERSION) + rows).joinToString("\n")
@@ -197,17 +213,21 @@ internal object LearningEngine {
         if (raw.isNullOrBlank()) return emptyMap()
         val lines = raw.lineSequence().toList()
         val version = lines.firstOrNull()
-        if (version != FORMAT_VERSION && version != "v1") return emptyMap()
+        if (version !in setOf(FORMAT_VERSION, "v2", "v1")) return emptyMap()
 
         return lines.drop(1).mapNotNull { line ->
             val parts = line.split('|')
-            if (parts.size != 11 && parts.size != 12) return@mapNotNull null
+            if (parts.size != 11 && parts.size != 12 && parts.size != 16) return@mapNotNull null
             runCatching {
                 val subject = Subject.valueOf(parts[0])
                 val grade = parts[1].toInt().coerceIn(1, 14)
                 val topic = decode(parts[2])
                 val reviewKeys = decode(parts[10])
-                val mistakeKeys = if (parts.size == 12) decode(parts[11]) else reviewKeys
+                val mistakeKeys = if (parts.size >= 12) decode(parts[11]) else reviewKeys
+                val curriculumCode = if (parts.size == 16) decode(parts[12]) else "RU"
+                val curriculumGrade = if (parts.size == 16) parts[13].toInt().coerceIn(0, 14) else grade
+                val examGoal = if (parts.size == 16) decode(parts[14]) else "NONE"
+                val institutionType = if (parts.size == 16) decode(parts[15]) else "SCHOOL"
                 val memory = SkillMemory(
                     subject = subject,
                     grade = grade,
@@ -220,7 +240,11 @@ internal object LearningEngine {
                     intervalMinutes = parts[8].toInt().coerceAtLeast(0),
                     dueAtEpochMs = parts[9].toLong().coerceAtLeast(0L),
                     reviewQuestionKeys = reviewKeys,
-                    mistakeQuestionKeys = mistakeKeys
+                    mistakeQuestionKeys = mistakeKeys,
+                    curriculumCode = curriculumCode,
+                    curriculumGrade = curriculumGrade,
+                    examGoal = examGoal,
+                    institutionType = institutionType
                 )
                 keyFor(subject, grade, topic) to memory
             }.getOrNull()
@@ -231,8 +255,17 @@ internal object LearningEngine {
         "${subject.name}:$grade:$topic"
 
     private fun findQuestion(lang: Lang, memory: SkillMemory, taskKey: String): Question? {
-        val bank = QuestionBank.build(lang, memory.subject, memory.grade)
+        val bank = QuestionBank.build(
+            lang,
+            memory.subject,
+            memory.grade,
+            curriculumCode = memory.curriculumCode,
+            curriculumGrade = memory.curriculumGrade,
+            examGoal = memory.examGoal,
+            institutionType = memory.institutionType
+        )
         return bank.firstOrNull { questionKey(it) == taskKey }
+            ?: bank.firstOrNull { legacyQuestionKey(it) == taskKey }
             ?: bank.firstOrNull { it.topic == memory.topic }
     }
 
