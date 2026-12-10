@@ -46,6 +46,18 @@ class EducationProfileTest {
     }
 
     @Test
+    fun examGoalsAreRestrictedToTheSelectedEducationSystem() {
+        val russian = EducationProfile(countryCode = "RU", examGoal = "OGE_EGE").normalized()
+        val romanian = EducationProfile(countryCode = "RO", examGoal = "OGE_EGE").normalized()
+        val international = EducationProfile(countryCode = "INTL", examGoal = "IB").normalized()
+
+        assertEquals("OGE_EGE", russian.examGoal)
+        assertEquals("NONE", romanian.examGoal)
+        assertEquals("IB", international.examGoal)
+        assertEquals("BAC", EducationProfile(countryCode = "RO", examGoal = "BAC").normalized().examGoal)
+    }
+
+    @Test
     fun invalidRemoteProfileValuesNormalizeToSafeDefaults() {
         val profile = EducationProfile(
             countryCode = "UNKNOWN",
