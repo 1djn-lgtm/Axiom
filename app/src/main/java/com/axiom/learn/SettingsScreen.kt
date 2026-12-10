@@ -70,10 +70,12 @@ internal fun SettingsScreen(
     accountLabel: String,
     displayName: String,
     avatarId: String,
+    educationProfile: EducationProfile,
     onBack: () -> Unit,
     onSettingsChange: (AxiomSettings) -> Unit,
     onDisplayNameChange: (String) -> Unit,
     onAvatarChange: (String) -> Unit,
+    onEducationProfileChange: (EducationProfile) -> Unit,
     onReminderTime: () -> Unit,
     onOpenAccount: () -> Unit,
     onResetData: () -> Unit
@@ -161,6 +163,13 @@ internal fun SettingsScreen(
                     }
                 }
             }
+        }
+        item {
+            EducationProfileCard(
+                lang = lang,
+                profile = educationProfile,
+                onChange = onEducationProfileChange
+            )
         }
         item {
             SettingsSection(
