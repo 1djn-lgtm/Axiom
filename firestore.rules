@@ -41,7 +41,7 @@ service cloud.firestore {
         && data.skillState is string
         && data.skillState.size() <= 250000
         && data.avatarId in ['alex', 'rina']
-        && data.updatedAt == request.time
+        && data.updatedAt is timestamp
         && (!('displayName' in data)
           || (data.displayName is string && data.displayName.size() <= 24))
         && (!('desktopSkillState' in data)
