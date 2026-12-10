@@ -276,6 +276,13 @@ func load_profile() -> Dictionary:
         "language": _field_string(fields, "language", "RU"),
         "displayName": _field_string(fields, "displayName"),
         "avatarId": _field_string(fields, "avatarId", "alex"),
+        "educationCountry": _field_string(fields, "educationCountry", "RU"),
+        "institutionType": _field_string(fields, "institutionType", "SCHOOL"),
+        "institutionName": _field_string(fields, "institutionName"),
+        "classLevel": _field_integer(fields, "classLevel", 1),
+        "studyProgram": _field_string(fields, "studyProgram", "GENERAL"),
+        "studyLanguage": _field_string(fields, "studyLanguage", "RU"),
+        "examGoal": _field_string(fields, "examGoal", "NONE"),
         "desktopSkillState": _field_string(fields, "desktopSkillState")
     }
     return {"ok": true, "exists": true, "profile": profile}
@@ -287,7 +294,8 @@ func sync_profile(
     language: String,
     display_name: String,
     avatar_id: String,
-    desktop_skill_state: String
+    desktop_skill_state: String,
+    education_profile: Dictionary = {}
 ) -> Dictionary:
     var fresh := await _ensure_fresh_token()
     if not fresh.ok:
@@ -309,6 +317,13 @@ func sync_profile(
         "desktopSkillState": {"stringValue": desktop_skill_state.substr(0, 200000)},
         "displayName": {"stringValue": safe_name},
         "avatarId": {"stringValue": safe_avatar},
+        "educationCountry": {"stringValue": str(education_profile.get("educationCountry", "RU"))},
+        "institutionType": {"stringValue": str(education_profile.get("institutionType", "SCHOOL"))},
+        "institutionName": {"stringValue": str(education_profile.get("institutionName", "")).substr(0, 100)},
+        "classLevel": {"integerValue": str(clampi(int(education_profile.get("classLevel", 1)), 0, 12))},
+        "studyProgram": {"stringValue": str(education_profile.get("studyProgram", "GENERAL"))},
+        "studyLanguage": {"stringValue": str(education_profile.get("studyLanguage", "RU"))},
+        "examGoal": {"stringValue": str(education_profile.get("examGoal", "NONE"))},
         "updatedAt": {"timestampValue": Time.get_datetime_string_from_system(true)}
     }
 
@@ -319,7 +334,7 @@ func sync_profile(
         url = FIRESTORE_BASE + "/projects/" + project_id.uri_encode() + "/databases/(default)/documents/users?documentId=" + user_id.uri_encode() + "&key=" + api_key.uri_encode()
     else:
         var mask := PackedStringArray()
-        for field_name in ["xp", "lessonsDone", "streak", "language", "desktopSkillState", "displayName", "avatarId", "updatedAt"]:
+        for field_name in ["xp", "lessonsDone", "streak", "language", "desktopSkillState", "displayName", "avatarId", "educationCountry", "institutionType", "institutionName", "classLevel", "studyProgram", "studyLanguage", "examGoal", "updatedAt"]:
             mask.append("updateMask.fieldPaths=" + field_name.uri_encode())
         url = url.replace("?key=" + api_key.uri_encode(), "?" + "&".join(mask) + "&key=" + api_key.uri_encode())
 
