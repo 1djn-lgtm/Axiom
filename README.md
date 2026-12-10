@@ -7,22 +7,22 @@
 - English
 - Simplified Chinese
 
-## Android app (0.5.0)
-- Kotlin + Jetpack Compose interface with a polished Axiom visual theme.
+## Android app (0.6.0)
+- Kotlin + Jetpack Compose interface with a dark violet Axiom visual theme.
 - Two anime-style human characters, Alex and Rina, shared across the profile, mobile lessons and Windows dashboard.
 - Learning path, practice arena, achievements, profile and grade selector.
 - Russian school routes: grades 1–4 (НОО), 5–9 (ООО), 10–11 (СОО); OGE/EGE 2027 preparation categories.
 - Adaptive lesson selection and per-skill difficulty tracking.
 - Mistake review with spaced repetition and local-first guest progress.
 - XP, daily goal, streak, language and learning history stored locally.
-- Personal profile name and selectable Alex / Rina avatar, with optional cloud name sync.
+- Personal profile name and selectable Alex / Rina avatar, synced to the authenticated cloud profile.
 - Reward confetti and motion effects that respect the animation preference.
-- Optional Firebase anonymous guest auth, email/password linking and Firestore progress sync, activated only when Firebase client settings are supplied as build environment variables.
+- Firebase email/password accounts, email verification, password reset and account deletion. Guest progress remains local; linking a guest profile preserves its Firebase UID.
 
 ## Adaptive learning engine
 Android contains a native Kotlin learning engine integrated into the APK. Per skill it stores the last five answers, difficulty level, correct streak, number of misses, repetition interval and next due time. Stable success raises difficulty; recurring errors reduce it. Missed questions return for review after 15 minutes, 6 hours or 1 day; successful recall intervals extend through 1, 3, 7, 14 and 30 days. The practice screen exposes dedicated mistake-review sessions for mathematics and physics.
 
-The Godot desktop client uses a parallel GDScript engine with the same learning principles. Both clients currently persist learning data locally on the device. A common cross-device progress schema and cloud merge strategy are future work; the Godot runtime itself is not embedded inside the Android APK.
+Both clients keep their learning-engine state locally and sync a shared account summary through Firestore when Firebase is configured. Android stores its skill state in \`skillState\`; Windows stores its separate GDScript state in \`desktopSkillState\` so the two formats do not overwrite each other. XP, completed lesson count, streak, language, display name and avatar are shared. Counter merging uses the higher saved value; it is not a full event-by-event conflict resolver. The Godot runtime is a separate Windows client and is not embedded into the Android APK.
 
 ## Structured task bank
 The current Android generator creates **700 parameterized tasks per subject**: 50 tasks for each of 14 pathways (grades 1–11, college, university and olympiad). Each task has:
@@ -35,18 +35,18 @@ The current Android generator creates **700 parameterized tasks per subject**: 5
 The Russian route metadata is documented in [docs/RUSSIA_CURRICULUM.md](docs/RUSSIA_CURRICULUM.md). Exam labels are preparation categories, not proof that every generated task is fully aligned to a specific FIPI codifier item. Tasks remain parameterized templates and require subject-expert editorial review and a question-by-question comparison with current specifications before the app is marketed as an official exam simulator.
 
 ## Game engine and desktop
-The `engine/` folder contains a Godot Engine 4.4.1 Windows desktop client with a wide dashboard, persistent sidebar navigation, shared Alex / Rina character artwork, interactive mathematics/physics lessons, local progress, adaptive difficulty and review of previous mistakes. CI validates the engine headlessly and the Windows export workflow produces a desktop build.
+The \`engine/\` folder contains a Godot Engine 4.7.2 Windows desktop client using the Forward+ renderer, a wide dashboard, sidebar navigation, animated Alex / Rina portraits, courses, progress, achievements, profile, settings, password reset, email verification and account deletion. The Windows client talks to Firebase Auth and Firestore through the Identity Toolkit / Firestore REST APIs. It keeps its refresh token in memory only, so a user signs in again after restarting the Windows app.
 
 ## Accounts
-Guest mode works without registration and keeps progress on the device. To activate email accounts and cloud sync, follow [Firebase setup](docs/FIREBASE_SETUP.md), enable Anonymous and Email/Password sign-in in Firebase, create Firestore, publish `firestore.rules`, and add the four documented Firebase values as GitHub Actions secrets. No service-account key or private credential belongs in this repository.
+Guest mode works without registration and keeps progress on the device. To activate email accounts and cross-device summary sync, follow [Firebase setup](docs/FIREBASE_SETUP.md), enable Email/Password sign-in in Firebase, create Firestore, publish \`firestore.rules\`, and add the documented client configuration values as GitHub Actions secrets. Firestore rules reject anonymous sessions. Never commit service-account JSON, private keys or passwords.
 
 ## Build
-Android: Android SDK 35, JDK 17 and Gradle 8.14.4. CI runs:
+Android: Android SDK 36, JDK 17, Android Gradle Plugin 8.13.2 and Gradle 8.14.4. \`targetSdk\` is 36. CI runs:
 
-```bash
+\`\`\`bash
 gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-```
+\`\`\`
 
-Godot: open `engine/project.godot` in Godot 4.4.1 or later.
+Godot: open \`engine/project.godot\` in Godot 4.7.2 or later. Forward+ is used for the Windows desktop client; the mobile renderer setting remains separate.
 
-Package ID: `com.axiom.learn`.
+Package ID: \`com.axiom.learn\`.
