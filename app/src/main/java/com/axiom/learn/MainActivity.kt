@@ -265,7 +265,8 @@ class MainActivity : ComponentActivity() {
                         latest[LANG_KEY] ?: language.name,
                         latest[STREAK_KEY] ?: streak,
                         latest[SKILL_STATE_KEY] ?: "",
-                        safeName
+                        safeName,
+                        avatarId
                     )
                 }
             }
@@ -275,6 +276,17 @@ class MainActivity : ComponentActivity() {
                 avatarId = safeId
                 scope.launch {
                     applicationContext.axiomStore.edit { prefs -> prefs[AVATAR_KEY] = safeId }
+                    val latest = applicationContext.axiomStore.data.first()
+                    syncAxiomProfile(
+                        firebaseAuth,
+                        latest[XP_KEY] ?: 0,
+                        latest[DONE_KEY] ?: 0,
+                        latest[LANG_KEY] ?: language.name,
+                        latest[STREAK_KEY] ?: 0,
+                        latest[SKILL_STATE_KEY] ?: "",
+                        latest[PROFILE_NAME_KEY] ?: profileName,
+                        safeId
+                    )
                 }
             }
 
@@ -487,7 +499,8 @@ class MainActivity : ComponentActivity() {
                                         latestProgress[LANG_KEY] ?: language.name,
                                         latestProgress[STREAK_KEY] ?: streak,
                                         latestProgress[SKILL_STATE_KEY] ?: LearningEngine.serialize(engineState),
-                                        profileName
+                                        profileName,
+                                        avatarId
                                     )
                                 }
                                 if (questionIndex == lessonQuestions.lastIndex) {
@@ -586,6 +599,17 @@ class MainActivity : ComponentActivity() {
                                                         prefs.remove(LAST_STUDY_DAY_KEY)
                                                         prefs.remove(SKILL_STATE_KEY)
                                                     }
+                                                    val latest = applicationContext.axiomStore.data.first()
+                                                    syncAxiomProfile(
+                                                        firebaseAuth,
+                                                        latest[XP_KEY] ?: 0,
+                                                        latest[DONE_KEY] ?: 0,
+                                                        latest[LANG_KEY] ?: language.name,
+                                                        latest[STREAK_KEY] ?: 0,
+                                                        latest[SKILL_STATE_KEY] ?: "",
+                                                        latest[PROFILE_NAME_KEY] ?: profileName,
+                                                        latest[AVATAR_KEY] ?: avatarId
+                                                    )
                                                     engineState = emptyMap()
                                                     xp = 0
                                                     lessonsDone = 0
@@ -735,14 +759,59 @@ class MainActivity : ComponentActivity() {
                                         modifier = Modifier.fillMaxWidth(),
                                         onClick = {
                                             accountLoading = true
-                                            firebaseAuth.signOut()
-                                            firebaseAuth.signInAnonymously().addOnCompleteListener { result ->
-                                                accountLoading = false
-                                                showAccountInfo = false
-                                                accountPassword = ""
-                                                accountMessage = if (result.isSuccessful)
-                                                    tr(language, "Ты вышел из аккаунта. Гостевой режим снова активен.", "You signed out. Guest mode is active again.", "你已退出账户，访客模式已重新启用。")
-                                                else friendlyAuthMessage(result.exception, language)
+                                            scope.launch {
+                                                val latest = applicationContext.axiomStore.data.first()
+                                                val saveTask = syncAxiomProfile(
+                                                    firebaseAuth,
+                                                    latest[XP_KEY] ?: 0,
+                                                    latest[DONE_KEY] ?: 0,
+                                                    latest[LANG_KEY] ?: language.name,
+                                                    latest[STREAK_KEY] ?: 0,
+                                                    latest[SKILL_STATE_KEY] ?: "",
+                                                    latest[PROFILE_NAME_KEY] ?: profileName,
+                                                    latest[AVATAR_KEY] ?: avatarId
+                                                )
+                                                if (saveTask == null) {
+                                                    accountLoading = false
+                                                    accountMessage = tr(language, "Не удалось сохранить прогресс перед выходом.", "Could not save progress before signing out.", "退出前无法保存学习进度。")
+                                                } else {
+                                                    saveTask.addOnCompleteListener { saved ->
+                                                        if (!saved.isSuccessful) {
+                                                            accountLoading = false
+                                                            accountMessage = friendlyAuthMessage(saved.exception, language)
+                                                        } else {
+                                                            firebaseAuth.signOut()
+                                                            scope.launch {
+                                                                applicationContext.axiomStore.edit { prefs ->
+                                                                    prefs[XP_KEY] = 0
+                                                                    prefs[DONE_KEY] = 0
+                                                                    prefs[STREAK_KEY] = 0
+                                                                    prefs[DAILY_DONE_KEY] = 0
+                                                                    prefs.remove(DAILY_DATE_KEY)
+                                                                    prefs.remove(LAST_STUDY_DAY_KEY)
+                                                                    prefs[SKILL_STATE_KEY] = ""
+                                                                    prefs[PROFILE_NAME_KEY] = ""
+                                                                    prefs[AVATAR_KEY] = "alex"
+                                                                }
+                                                                engineState = emptyMap()
+                                                                xp = 0
+                                                                lessonsDone = 0
+                                                                streak = 0
+                                                                dailyDone = 0
+                                                                profileName = ""
+                                                                avatarId = "alex"
+                                                                firebaseAuth.signInAnonymously().addOnCompleteListener { result ->
+                                                                    accountLoading = false
+                                                                    showAccountInfo = false
+                                                                    accountPassword = ""
+                                                                    accountMessage = if (result.isSuccessful)
+                                                                        tr(language, "Ты вышел из аккаунта. Новый гостевой профиль готов.", "You signed out. A fresh guest profile is ready.", "你已退出账户，新的访客档案已准备就绪。")
+                                                                    else friendlyAuthMessage(result.exception, language)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     ) { Text(tr(language, "Выйти из аккаунта", "Sign out", "退出账户")) }
@@ -830,7 +899,7 @@ class MainActivity : ComponentActivity() {
                                                     scope.launch {
                                                         syncAxiomProfile(
                                                             firebaseAuth, xp, lessonsDone, language.name, streak,
-                                                            LearningEngine.serialize(engineState), profileName
+                                                            LearningEngine.serialize(engineState), profileName, avatarId
                                                         )
                                                     }
                                                     accountMessage = tr(language, "Аккаунт создан и привязан. Мы отправили письмо для подтверждения почты.", "Account created and linked. A verification email has been sent.", "账户已创建并关联。验证邮件已发送。")
@@ -848,6 +917,9 @@ class MainActivity : ComponentActivity() {
                                                                     document.getString("displayName")?.takeIf { it.isNotBlank() }?.let { cloudName ->
                                                                         if (prefs[PROFILE_NAME_KEY].isNullOrBlank()) prefs[PROFILE_NAME_KEY] = cloudName.take(24)
                                                                     }
+                                                                    document.getString("avatarId")?.takeIf { it in setOf("alex", "rina") }?.let { cloudAvatar ->
+                                                                        if (prefs[AVATAR_KEY].isNullOrBlank()) prefs[AVATAR_KEY] = cloudAvatar
+                                                                    }
                                                                     val cloudSkills = document.getString("skillState")
                                                                     if (prefs[SKILL_STATE_KEY].isNullOrBlank() && !cloudSkills.isNullOrBlank()) {
                                                                         prefs[SKILL_STATE_KEY] = cloudSkills
@@ -862,7 +934,7 @@ class MainActivity : ComponentActivity() {
                                                                 syncAxiomProfile(
                                                                     firebaseAuth, xp, lessonsDone,
                                                                     restored[LANG_KEY] ?: language.name, streak,
-                                                                    LearningEngine.serialize(engineState), profileName
+                                                                    LearningEngine.serialize(engineState), profileName, avatarId
                                                                 )
                                                                 showAccountInfo = false
                                                                 accountPassword = ""
