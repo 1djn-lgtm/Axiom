@@ -573,7 +573,8 @@ class MainActivity : ComponentActivity() {
                                         latestProgress[STREAK_KEY] ?: streak,
                                         latestProgress[SKILL_STATE_KEY] ?: LearningEngine.serialize(engineState),
                                         profileName,
-                                        avatarId
+                                        avatarId,
+                                        educationProfile.cloudFields()
                                     )
                                 }
                                 if (questionIndex == lessonQuestions.lastIndex) {
@@ -682,7 +683,8 @@ class MainActivity : ComponentActivity() {
                                                         latest[STREAK_KEY] ?: 0,
                                                         latest[SKILL_STATE_KEY] ?: "",
                                                         latest[PROFILE_NAME_KEY] ?: profileName,
-                                                        latest[AVATAR_KEY] ?: avatarId
+                                                        latest[AVATAR_KEY] ?: avatarId,
+                                                        educationProfile.cloudFields()
                                                     )
                                                     engineState = emptyMap()
                                                     xp = 0
@@ -982,7 +984,8 @@ class MainActivity : ComponentActivity() {
                                                     latest[STREAK_KEY] ?: 0,
                                                     latest[SKILL_STATE_KEY] ?: "",
                                                     latest[PROFILE_NAME_KEY] ?: profileName,
-                                                    latest[AVATAR_KEY] ?: avatarId
+                                                    latest[AVATAR_KEY] ?: avatarId,
+                                                    educationProfile.cloudFields()
                                                 )
                                                 if (saveTask == null) {
                                                     accountLoading = false
