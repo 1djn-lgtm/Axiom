@@ -93,7 +93,7 @@ internal fun SettingsScreen(
                     Text(tr(lang, "Настройки", "Settings", "设置"), color = AxiomInk, fontSize = 23.sp, fontWeight = FontWeight.Black)
                     Text(tr(lang, "Сделай Axiom удобным для себя", "Make Axiom work the way you like", "按你的习惯自定义 Axiom"), color = AxiomMuted, fontSize = 11.sp)
                 }
-                AxiomMascot(Modifier.size(62.dp), orbit = true, animationsEnabled = settings.animationsEnabled)
+                AxiomHero(Modifier.size(62.dp), female = false, animationsEnabled = settings.animationsEnabled)
             }
         }
         item {
@@ -136,7 +136,7 @@ internal fun SettingsScreen(
                         color = AxiomInk, fontSize = 12.sp, fontWeight = FontWeight.Bold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("finn" to tr(lang, "Финн", "Finn", "Finn"), "nova" to tr(lang, "Нова", "Nova", "Nova"), "orbit" to tr(lang, "Орбит", "Orbit", "Orbit")).forEach { (id, label) ->
+                        listOf("alex" to tr(lang, "Алекс", "Alex", "Alex"), "rina" to tr(lang, "Рина", "Rina", "Rina")).forEach { (id, label) ->
                             val selected = avatarId == id
                             Surface(
                                 modifier = Modifier.weight(1f).clickable { onAvatarChange(id) },
@@ -149,10 +149,9 @@ internal fun SettingsScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    AxiomMascot(
+                                    AxiomHero(
                                         Modifier.size(52.dp),
-                                        owl = id == "nova",
-                                        orbit = id == "orbit",
+                                        female = id == "rina",
                                         animationsEnabled = settings.animationsEnabled
                                     )
                                     Text(label, color = if (selected) AxiomGreenDark else AxiomInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
