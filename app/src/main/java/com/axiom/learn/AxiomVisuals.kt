@@ -127,11 +127,19 @@ internal fun AxiomHeroAvatar(
     female: Boolean = false,
     animationsEnabled: Boolean = AxiomAnimationsEnabled
 ) {
-    AxiomHero(
-        modifier = modifier.clip(CircleShape),
-        female = female,
-        mood = AxiomHeroMood.HAPPY,
-        animationsEnabled = animationsEnabled
+    Image(
+        painter = painterResource(
+            if (female) R.drawable.axiom_avatar_rina else R.drawable.axiom_avatar_alex
+        ),
+        contentDescription = if (female) "Rina, Axiom profile avatar" else "Alex, Axiom profile avatar",
+        modifier = modifier
+            .clip(CircleShape)
+            .graphicsLayer {
+                val pulse = if (animationsEnabled) 1.012f else 1f
+                scaleX = pulse
+                scaleY = pulse
+            },
+        contentScale = ContentScale.Crop
     )
 }
 
