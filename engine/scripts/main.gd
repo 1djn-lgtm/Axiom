@@ -35,7 +35,6 @@ func _ready() -> void:
 
 extends Control
 
-const HeroesTexture = preload("res://assets/axiom_heroes.webp")
 const AlexAvatarTexture = preload("res://assets/axiom_avatar_alex.webp")
 const RinaAvatarTexture = preload("res://assets/axiom_avatar_rina.webp")
 const LearningEngine = preload("res://scripts/learning_engine.gd")
@@ -330,13 +329,23 @@ func _build_ui() -> void:
     progress_button.pressed.connect(func(): _show_section("progress"))
     hero_actions.add_child(progress_button)
 
-    var hero_art := TextureRect.new()
-    hero_art.texture = HeroesTexture
-    hero_art.custom_minimum_size = Vector2(420, 270)
-    hero_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    hero_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    hero_art.clip_contents = true
-    hero_inner.add_child(hero_art)
+    var hero_characters := HBoxContainer.new()
+    hero_characters.custom_minimum_size = Vector2(420, 270)
+    hero_characters.add_theme_constant_override("separation", -8)
+    hero_inner.add_child(hero_characters)
+
+    for character_texture in [AlexAvatarTexture, RinaAvatarTexture]:
+        var character := TextureRect.new()
+        character.texture = character_texture
+        character.custom_minimum_size = Vector2(210, 270)
+        character.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        character.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        character.clip_contents = true
+        hero_characters.add_child(character)
+        character.pivot_offset = Vector2(105, 135)
+        var character_tween := create_tween().set_loops()
+        character_tween.tween_property(character, "scale", Vector2(1.025, 1.025), 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        character_tween.tween_property(character, "scale", Vector2.ONE, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
     var progress_panel := PanelContainer.new()
     progress_panel.custom_minimum_size = Vector2(205, 0)
