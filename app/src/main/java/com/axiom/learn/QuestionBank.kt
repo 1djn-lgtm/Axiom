@@ -40,20 +40,21 @@ internal object QuestionBank {
         grade: Int,
         curriculumCode: String = "RU",
         curriculumGrade: Int = grade,
-        examGoal: String = "NONE"
+        examGoal: String = "NONE",
+        institutionType: String = "SCHOOL"
     ): List<Question> {
         val level = grade.coerceIn(1, 14)
         val baseKinds = (if (subject == Subject.MATH) mathKinds else physicsKinds).getValue(level)
         val kinds = baseKinds + if (subject == Subject.MATH) "word_problem" else "experiment"
         return kinds.flatMapIndexed { family, kind ->
             (0 until 10).map { variant ->
-                if (subject == Subject.MATH) mathQuestion(lang, level, family, variant, kind, curriculumCode, curriculumGrade, examGoal)
-                else physicsQuestion(lang, level, family, variant, kind, curriculumCode, curriculumGrade, examGoal)
+                if (subject == Subject.MATH) mathQuestion(lang, level, family, variant, kind, curriculumCode, curriculumGrade, examGoal, institutionType)
+                else physicsQuestion(lang, level, family, variant, kind, curriculumCode, curriculumGrade, examGoal, institutionType)
             }
         }
     }
 
-    private fun mathQuestion(lang: Lang, grade: Int, family: Int, variant: Int, kind: String, curriculumCode: String, curriculumGrade: Int, examGoal: String): Question {
+    private fun mathQuestion(lang: Lang, grade: Int, family: Int, variant: Int, kind: String, curriculumCode: String, curriculumGrade: Int, examGoal: String, institutionType: String): Question {
         val a = 2 + (grade * 3 + family * 5 + variant * 2) % 17
         val b = 2 + (grade * 7 + family * 3 + variant * 3) % 13
         val c = 2 + (variant * 3 + family + grade) % 9
@@ -123,10 +124,10 @@ internal object QuestionBank {
             }
             else -> Generated(tr(lang, "Для функции f(x)=x+$a найди f($b).", "For f(x)=x+$a, find f($b).", "对于函数 f(x)=x+$a，求 f($b)。"), a+b, "Подставь x=$b: f($b)=$b+$a.", "Substitute x=$b: f($b)=$b+$a.", "代入 x=$b：f($b)=$b+$a。")
         }
-        return makeQuestion(Subject.MATH, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant, lang, curriculumCode, curriculumGrade, examGoal)
+        return makeQuestion(Subject.MATH, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant, lang, curriculumCode, curriculumGrade, examGoal, institutionType)
     }
 
-    private fun physicsQuestion(lang: Lang, grade: Int, family: Int, variant: Int, kind: String, curriculumCode: String, curriculumGrade: Int, examGoal: String): Question {
+    private fun physicsQuestion(lang: Lang, grade: Int, family: Int, variant: Int, kind: String, curriculumCode: String, curriculumGrade: Int, examGoal: String, institutionType: String): Question {
         val m = 1 + (grade + family + variant) % 9
         val n = 2 + (grade*2 + family*3 + variant) % 8
         val t = 2 + variant % 6
@@ -183,10 +184,10 @@ internal object QuestionBank {
             }
             else -> Generated(tr(lang, "Для физической модели с параметрами $m и $n найди произведение величин.", "For a physical model with parameters $m and $n, find their product.", "物理模型参数为 $m 和 $n，求它们的乘积。"), m*n, "Подставь заданные значения в соответствующую формулу модели.", "Substitute the given values into the model's formula.", "将给定数值代入模型公式。")
         }
-        return makeQuestion(Subject.PHYSICS, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant, lang, curriculumCode, curriculumGrade, examGoal)
+        return makeQuestion(Subject.PHYSICS, grade, kind, generated.prompt, generated.answer.toDouble(), generated.er, generated.ee, generated.ez, family, variant, lang, curriculumCode, curriculumGrade, examGoal, institutionType)
     }
 
-    private fun makeQuestion(subject: Subject, grade: Int, kind: String, prompt: String, answer: Double, er: String, ee: String, ez: String, family: Int, variant: Int, lang: Lang, curriculumCode: String, curriculumGrade: Int, examGoal: String): Question {
+    private fun makeQuestion(subject: Subject, grade: Int, kind: String, prompt: String, answer: Double, er: String, ee: String, ez: String, family: Int, variant: Int, lang: Lang, curriculumCode: String, curriculumGrade: Int, examGoal: String, institutionType: String): Question {
         val clean = if (answer.isFinite()) answer else 0.0
         val delta = maxOf(1.0, kotlin.math.abs(clean) * 0.15)
         val candidates = mutableListOf(clean, clean + delta, clean - delta, clean * 2.0 + 1.0)
@@ -197,7 +198,7 @@ internal object QuestionBank {
             .sortedBy { ((it.first * 7 + grade * 3 + family * 5 + variant) % 11) }
         val correct = ordered.indexOfFirst { it.second == format(clean) }
         val difficulty = when { grade <= 3 -> 1 + variant % 2; grade <= 6 -> 2 + variant % 2; grade <= 9 -> 3 + variant % 2; grade <= 11 -> 4 + variant % 2; else -> 5 }
-        val exam = EducationCurriculum.examTracks(curriculumCode, subject, curriculumGrade, examGoal)
+        val exam = EducationCurriculum.examTracks(curriculumCode, institutionType, subject, curriculumGrade, examGoal)
         return Question(
             prompt = prompt,
             choices = ordered.map { it.second },
@@ -207,7 +208,7 @@ internal object QuestionBank {
             topic = kind,
             difficulty = difficulty,
             skill = "${subject.name.lowercase()}.${kind}",
-            standard = EducationCurriculum.standardTag(curriculumCode, curriculumGrade),
+            standard = EducationCurriculum.standardTag(curriculumCode, institutionType, curriculumGrade),
             examTracks = exam,
             misconceptionTags = RussianCurriculum.misconceptionTags(subject, kind),
             estimatedSeconds = when { grade <= 3 -> 25; grade <= 6 -> 40; grade <= 9 -> 55; else -> 75 }
@@ -267,26 +268,44 @@ internal object RussianCurriculum {
 
 /** Curriculum tags are descriptive routing metadata; generated questions are not official exam papers. */
 internal object EducationCurriculum {
-    fun standardTag(countryCode: String, grade: Int): String = when (countryCode) {
-        "RO" -> when (grade) {
-            0 -> "RO-PREPARATORY"
-            in 1..4 -> "RO-PRIMARY-G$grade"
-            in 5..8 -> "RO-LOWER-SECONDARY-G$grade"
-            in 9..12 -> "RO-UPPER-SECONDARY-G$grade"
-            else -> "RO-FURTHER-EDUCATION"
+    fun standardTag(countryCode: String, institutionType: String, grade: Int): String {
+        if (institutionType == "COLLEGE") {
+            return when (countryCode) {
+                "RO" -> "RO-VET-COURSE-$grade"
+                "INTL" -> "INTL-VOCATIONAL-YEAR-$grade"
+                else -> "RU-SPO-COURSE-$grade"
+            }
         }
-        "INTL" -> "INTL-GRADE-$grade"
-        else -> RussianCurriculum.standardTag(grade)
+        if (institutionType == "UNIVERSITY") {
+            return when (countryCode) {
+                "RO" -> "RO-UNIVERSITY-YEAR-$grade"
+                "INTL" -> "INTL-UNIVERSITY-YEAR-$grade"
+                else -> "RU-UNIVERSITY-YEAR-$grade"
+            }
+        }
+        return when (countryCode) {
+            "RO" -> when (grade) {
+                0 -> "RO-PREPARATORY"
+                in 1..4 -> "RO-PRIMARY-G$grade"
+                in 5..8 -> "RO-LOWER-SECONDARY-G$grade"
+                in 9..12 -> "RO-UPPER-SECONDARY-G$grade"
+                else -> "RO-FURTHER-EDUCATION"
+            }
+            "INTL" -> "INTL-GRADE-$grade"
+            else -> RussianCurriculum.standardTag(grade)
+        }
     }
 
-    fun examTracks(countryCode: String, subject: Subject, grade: Int, goal: String): List<String> {
-        val base = when (countryCode) {
-            "RO" -> buildList {
+    fun examTracks(countryCode: String, institutionType: String, subject: Subject, grade: Int, goal: String): List<String> {
+        val base = when {
+            institutionType == "COLLEGE" -> listOf(if (countryCode == "RO") "RO-VET-CURRICULUM" else "VOCATIONAL-COLLEGE-CURRICULUM")
+            institutionType == "UNIVERSITY" -> listOf("UNIVERSITY-CURRICULUM")
+            countryCode == "RO" -> buildList {
                 add("RO-NATIONAL-CURRICULUM")
                 if (grade == 8) add("RO-LOWER-SECONDARY-ASSESSMENT-PRACTICE")
                 if (grade in 11..12 || goal == "BAC") add("RO-BACCALAUREATE-PRACTICE")
             }
-            "INTL" -> listOf("INTERNATIONAL-CURRICULUM")
+            countryCode == "INTL" -> listOf("INTERNATIONAL-CURRICULUM")
             else -> RussianCurriculum.examTracks(subject, grade)
         }
         val goalTag = when (goal) {
