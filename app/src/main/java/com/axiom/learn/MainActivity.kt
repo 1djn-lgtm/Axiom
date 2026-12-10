@@ -394,7 +394,8 @@ class MainActivity : ComponentActivity() {
                         count = if (homework) 15 else 10,
                         curriculumCode = educationProfile.countryCode,
                         curriculumGrade = educationProfile.curriculumGrade,
-                        examGoal = educationProfile.examGoal
+                        examGoal = educationProfile.examGoal,
+                        institutionType = educationProfile.institutionType
                     )
                 }
                 if (questions.isNotEmpty()) {
