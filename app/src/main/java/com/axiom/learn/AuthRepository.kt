@@ -43,7 +43,8 @@ internal fun syncAxiomProfile(
     streak: Int,
     skillState: String = "",
     displayName: String = "",
-    avatarId: String = "alex"
+    avatarId: String = "alex",
+    educationFields: Map<String, Any> = emptyMap()
 ): Task<Void>? {
     val user = auth?.currentUser?.takeIf { !it.isAnonymous } ?: return null
     val profile = mutableMapOf<String, Any>(
@@ -58,6 +59,9 @@ internal fun syncAxiomProfile(
     displayName.trim().take(24).takeIf { it.isNotBlank() }?.let {
         profile["displayName"] = it
     }
+    educationFields.filterKeys {
+        it in setOf("educationCountry", "institutionType", "institutionName", "classLevel", "studyProgram", "studyLanguage", "examGoal")
+    }.forEach { (key, value) -> profile[key] = value }
     return FirebaseFirestore.getInstance(auth.app)
         .collection("users")
         .document(user.uid)
