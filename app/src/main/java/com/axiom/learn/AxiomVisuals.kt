@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -51,24 +52,30 @@ internal fun AxiomMascot(
         else -> R.drawable.mascot_finn
     }
     val transition = rememberInfiniteTransition(label = "axiom-companion")
-    val bob by transition.animateFloat(
-        initialValue = -3.5f,
-        targetValue = 3.5f,
-        animationSpec = infiniteRepeatable(tween(1450, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "companion-float"
-    )
-    val tilt by transition.animateFloat(
-        initialValue = -1.7f,
-        targetValue = 1.7f,
-        animationSpec = infiniteRepeatable(tween(2300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "companion-tilt"
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 0.82f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1050, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "sparkle-pulse"
-    )
+    val bob by if (animationsEnabled) {
+        transition.animateFloat(
+            initialValue = if (mood == AxiomMascotMood.CELEBRATE) -5f else -3.5f,
+            targetValue = if (mood == AxiomMascotMood.CELEBRATE) 5f else 3.5f,
+            animationSpec = infiniteRepeatable(tween(1450, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "companion-float"
+        )
+    } else remember { androidx.compose.runtime.mutableStateOf(0f) }
+    val tilt by if (animationsEnabled) {
+        transition.animateFloat(
+            initialValue = -1.7f,
+            targetValue = 1.7f,
+            animationSpec = infiniteRepeatable(tween(2300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "companion-tilt"
+        )
+    } else remember { androidx.compose.runtime.mutableStateOf(0f) }
+    val pulse by if (animationsEnabled) {
+        transition.animateFloat(
+            initialValue = 0.82f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1050, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "sparkle-pulse"
+        )
+    } else remember { androidx.compose.runtime.mutableStateOf(0.91f) }
     val tint = when {
         orbit -> Color(0xFF9677E8)
         owl -> Color(0xFF45A5D3)
@@ -110,8 +117,8 @@ internal fun AxiomMascot(
         AnimatedContent(
             targetState = resource,
             transitionSpec = {
-                (fadeIn(tween(260)) + scaleIn(initialScale = 0.92f, animationSpec = tween(260))) togetherWith
-                    (fadeOut(tween(180)) + scaleOut(targetScale = 1.02f, animationSpec = tween(180)))
+                (fadeIn(tween(if (animationsEnabled) 260 else 0)) + scaleIn(initialScale = 0.92f, animationSpec = tween(if (animationsEnabled) 260 else 0))) togetherWith
+                    (fadeOut(tween(if (animationsEnabled) 180 else 0)) + scaleOut(targetScale = 1.02f, animationSpec = tween(if (animationsEnabled) 180 else 0)))
             },
             label = "companion-mood-transition"
         ) { imageResource ->
@@ -175,5 +182,49 @@ internal fun AxiomOrbitBackdrop(
         val star = Offset(size.width * 0.67f, size.height * 0.18f)
         drawLine(Color(0xFFFFD166).copy(alpha = .72f), star + Offset(-5.dp.toPx(), 0f), star + Offset(5.dp.toPx(), 0f), 1.4.dp.toPx())
         drawLine(Color(0xFFFFD166).copy(alpha = .72f), star + Offset(0f, -5.dp.toPx()), star + Offset(0f, 5.dp.toPx()), 1.4.dp.toPx())
+    }
+}
+
+
+/** Lightweight reward particles for lesson completion and achievement moments. */
+@Composable
+internal fun AxiomConfetti(
+    modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = AxiomAnimationsEnabled
+) {
+    val transition = rememberInfiniteTransition(label = "axiom-confetti")
+    val phase by if (animationsEnabled) {
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(1700, easing = LinearEasing),
+                RepeatMode.Restart
+            ),
+            label = "confetti-fall"
+        )
+    } else remember { androidx.compose.runtime.mutableStateOf(0.18f) }
+
+    Canvas(modifier) {
+        val colors = listOf(
+            Color(0xFF58CC02),
+            Color(0xFF28A9E8),
+            Color(0xFFFFA52E),
+            Color(0xFF9B7CF5),
+            Color(0xFFFF6B8A)
+        )
+        for (index in 0 until 22) {
+            val seed = (index * 37 % 100) / 100f
+            val offset = (index * 19 % 100) / 100f
+            val progress = if (animationsEnabled) (phase + offset) % 1f else seed
+            val x = size.width * seed + kotlin.math.sin((phase + offset) * 6.28318f).toFloat() * size.width * 0.025f
+            val y = size.height * progress
+            val radius = (2.2f + (index % 3) * 1.1f).dp.toPx()
+            drawCircle(
+                color = colors[index % colors.size].copy(alpha = if (animationsEnabled) 0.9f else 0.45f),
+                radius = radius,
+                center = Offset(x, y)
+            )
+        }
     }
 }
