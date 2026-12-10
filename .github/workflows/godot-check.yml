@@ -13,6 +13,9 @@ on:
       - '.github/workflows/godot-check.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -20,10 +23,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download Godot 4.7.2
         run: |
+          set -euo pipefail
           wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -O godot.zip
           unzip -q godot.zip -d godot-bin
-          chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
+          chmod +x godot-bin/Godot_v4.7.2-stable_linux.x86_64
       - name: Import project and parse scripts
-        run: godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path engine --quit
+        run: godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --editor --path engine --quit
       - name: Run project smoke test
-        run: godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path engine --quit-after 3
+        run: godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path engine --quit-after 3
