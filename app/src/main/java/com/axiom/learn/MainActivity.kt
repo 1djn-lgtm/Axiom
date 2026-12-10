@@ -34,6 +34,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -2032,8 +2033,12 @@ private fun LessonScreen(
     DisposableEffect(toneGenerator) { onDispose { toneGenerator.release() } }
     Column(
         Modifier.fillMaxSize().background(AxiomCanvas).padding(horizontal = 20.dp, vertical = 15.dp).animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(17.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(17.dp)
+        ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr(lang, "Закрыть", "Close", "关闭"), tint = AxiomMuted) }
             LinearProgressIndicator(
@@ -2127,7 +2132,7 @@ private fun LessonScreen(
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        }
         Button(
             onClick = {
                 when {
