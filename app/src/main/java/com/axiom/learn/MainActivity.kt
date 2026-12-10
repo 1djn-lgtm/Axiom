@@ -413,6 +413,28 @@ class MainActivity : ComponentActivity() {
                     answerChecked = false
                     hearts = 5
                     lessonActive = true
+                } else {
+                    val message = when {
+                        reviewOnly -> tr(
+                            language,
+                            "Не удалось восстановить карточки ошибок. Пройди новый урок, чтобы создать задания для повторения.",
+                            "No review cards could be restored. Complete a new lesson to create review tasks.",
+                            "无法恢复错题卡。请先完成新课程以创建复习任务。"
+                        )
+                        homework -> tr(
+                            language,
+                            "Для этого профиля пока нет доступных заданий.",
+                            "No assignments are available for this profile yet.",
+                            "此学习档案暂时没有可用作业。"
+                        )
+                        else -> tr(
+                            language,
+                            "Не удалось подготовить урок. Попробуй ещё раз.",
+                            "The lesson could not be prepared. Please try again.",
+                            "无法准备课程，请重试。"
+                        )
+                    }
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 }
             }
 
