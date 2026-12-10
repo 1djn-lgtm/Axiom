@@ -201,6 +201,8 @@ class MainActivity : ComponentActivity() {
             var appSettings by remember { mutableStateOf(AxiomSettings()) }
             var accountEmail by remember { mutableStateOf("") }
             var accountPassword by remember { mutableStateOf("") }
+            var accountDeletePassword by remember { mutableStateOf("") }
+            var showDeleteAccountConfirm by remember { mutableStateOf(false) }
             var accountMessage by remember { mutableStateOf("") }
             var accountMode by remember { mutableStateOf(AccountMode.CREATE) }
             var accountLoading by remember { mutableStateOf(false) }
@@ -644,6 +646,130 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (showDeleteAccountConfirm) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            if (!accountLoading) {
+                                showDeleteAccountConfirm = false
+                                accountDeletePassword = ""
+                            }
+                        },
+                        title = {
+                            Text(tr(language, "Удалить аккаунт?", "Delete account?", "删除账户？"))
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(
+                                    tr(
+                                        language,
+                                        "Облачный профиль и учётная запись Firebase будут удалены. Для подтверждения введи текущий пароль. Локальные данные этого аккаунта также будут очищены.",
+                                        "Your Firebase account and cloud profile will be deleted. Enter your current password to confirm. Local data for this account will also be cleared.",
+                                        "Firebase 账户和云端档案将被删除。请输入当前密码确认。本设备上此账户的数据也将被清除。"
+                                    ),
+                                    color = AxiomMuted,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                                OutlinedTextField(
+                                    value = accountDeletePassword,
+                                    onValueChange = { accountDeletePassword = it },
+                                    label = { Text(tr(language, "Текущий пароль", "Current password", "当前密码")) },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    enabled = !accountLoading,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                enabled = !accountLoading && accountDeletePassword.length >= 6,
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                onClick = {
+                                    val user = firebaseAuth?.currentUser
+                                    val email = user?.email
+                                    if (user == null || email.isNullOrBlank()) {
+                                        accountMessage = tr(language, "Не удалось определить аккаунт. Войди снова.", "Could not identify the account. Sign in again.", "无法识别账户，请重新登录。")
+                                        showDeleteAccountConfirm = false
+                                        return@Button
+                                    }
+                                    accountLoading = true
+                                    val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, accountDeletePassword)
+                                    user.reauthenticate(credential).addOnCompleteListener { reauth ->
+                                        if (!reauth.isSuccessful) {
+                                            accountLoading = false
+                                            accountDeletePassword = ""
+                                            accountMessage = friendlyAuthMessage(reauth.exception, language)
+                                        } else {
+                                            com.google.firebase.firestore.FirebaseFirestore.getInstance(firebaseAuth.app)
+                                                .collection("users")
+                                                .document(user.uid)
+                                                .delete()
+                                                .addOnCompleteListener { profileDelete ->
+                                                    if (!profileDelete.isSuccessful) {
+                                                        accountLoading = false
+                                                        accountMessage = friendlyAuthMessage(profileDelete.exception, language)
+                                                    } else {
+                                                        user.delete().addOnCompleteListener { accountDelete ->
+                                                            if (!accountDelete.isSuccessful) {
+                                                                accountLoading = false
+                                                                accountMessage = friendlyAuthMessage(accountDelete.exception, language)
+                                                            } else {
+                                                                firebaseAuth.signOut()
+                                                                scope.launch {
+                                                                    applicationContext.axiomStore.edit { prefs ->
+                                                                        prefs[XP_KEY] = 0
+                                                                        prefs[DONE_KEY] = 0
+                                                                        prefs[STREAK_KEY] = 0
+                                                                        prefs[DAILY_DONE_KEY] = 0
+                                                                        prefs.remove(DAILY_DATE_KEY)
+                                                                        prefs.remove(LAST_STUDY_DAY_KEY)
+                                                                        prefs[SKILL_STATE_KEY] = ""
+                                                                        prefs[PROFILE_NAME_KEY] = ""
+                                                                        prefs[AVATAR_KEY] = "alex"
+                                                                    }
+                                                                    xp = 0
+                                                                    lessonsDone = 0
+                                                                    streak = 0
+                                                                    dailyDone = 0
+                                                                    engineState = emptyMap()
+                                                                    profileName = ""
+                                                                    avatarId = "alex"
+                                                                    firebaseAuth.signInAnonymously().addOnCompleteListener { guest ->
+                                                                        accountLoading = false
+                                                                        accountDeletePassword = ""
+                                                                        showDeleteAccountConfirm = false
+                                                                        showAccountInfo = false
+                                                                        accountMessage = if (guest.isSuccessful)
+                                                                            tr(language, "Аккаунт удалён. Гостевой режим снова активен.", "Account deleted. Guest mode is active again.", "账户已删除，访客模式已重新启用。")
+                                                                        else friendlyAuthMessage(guest.exception, language)
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    if (accountLoading) tr(language, "Удаляем…", "Deleting…", "正在删除…")
+                                    else tr(language, "Удалить навсегда", "Delete permanently", "永久删除")
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                enabled = !accountLoading,
+                                onClick = {
+                                    showDeleteAccountConfirm = false
+                                    accountDeletePassword = ""
+                                }
+                            ) { Text(tr(language, "Отмена", "Cancel", "取消")) }
+                        }
+                    )
+                }
                 if (showLessonComplete) {
                     AlertDialog(
                         onDismissRequest = { showLessonComplete = false },
@@ -815,6 +941,19 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     ) { Text(tr(language, "Выйти из аккаунта", "Sign out", "退出账户")) }
+                                    OutlinedButton(
+                                        enabled = !accountLoading,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            accountDeletePassword = ""
+                                            showDeleteAccountConfirm = true
+                                        }
+                                    ) {
+                                        Text(
+                                            tr(language, "Удалить аккаунт и облачные данные", "Delete account and cloud data", "删除账户和云端数据"),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 } else {
                                     Text(
                                         if (accountMode == AccountMode.CREATE)
