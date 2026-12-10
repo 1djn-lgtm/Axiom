@@ -534,6 +534,31 @@ func _education_profile_payload() -> Dictionary:
         "examGoal": exam_goal
     }
 
+func _education_goal_options(country: String) -> Array:
+    if country == "RU":
+        return [
+            ["NONE", "Без экзамена"],
+            ["SCHOOL", "Школьная программа"],
+            ["OGE_EGE", "ОГЭ / ЕГЭ"],
+            ["OLYMPIAD", "Олимпиада"],
+            ["UNIVERSITY", "Поступление в ВУЗ"]
+        ]
+    if country == "RO":
+        return [
+            ["NONE", "Без экзамена"],
+            ["SCHOOL", "Школьная программа"],
+            ["BAC", "Bacalaureat"],
+            ["OLYMPIAD", "Олимпиада"],
+            ["UNIVERSITY", "Поступление в ВУЗ"]
+        ]
+    return [
+        ["NONE", "Без экзамена"],
+        ["SCHOOL", "Общая программа"],
+        ["IB", "IB"],
+        ["OLYMPIAD", "Олимпиада"],
+        ["UNIVERSITY", "Поступление в ВУЗ"]
+    ]
+
 func _populate_education_levels(
     level_picker: OptionButton,
     country: String,
@@ -661,20 +686,21 @@ func _show_education_popup() -> void:
 
     box.add_child(_popup_label("Учебная цель", PURPLE_LIGHT, 10))
     var goal_picker := OptionButton.new()
-    var goals := [
-        ["NONE", "Без экзамена"],
-        ["SCHOOL", "Школьная программа"],
-        ["OGE_EGE", "ОГЭ / ЕГЭ"],
-        ["BAC", "Bacalaureat"],
-        ["IB", "IB"],
-        ["OLYMPIAD", "Олимпиада"],
-        ["UNIVERSITY", "Поступление в ВУЗ"]
-    ]
-    for item in goals:
+    var current_goals: Array = _education_goal_options(current_country)
+    for item in current_goals:
         goal_picker.add_item(item[1])
-    for index in range(goals.size()):
-        if goals[index][0] == exam_goal:
-            goal_picker.select(index)
+    var initial_goal_index := 0
+    for index in range(current_goals.size()):
+        if current_goals[index][0] == exam_goal:
+            initial_goal_index = index
+    goal_picker.select(initial_goal_index)
+    country_picker.item_selected.connect(func(_index: int):
+        current_goals = _education_goal_options(current_country)
+        goal_picker.clear()
+        for item in current_goals:
+            goal_picker.add_item(item[1])
+        goal_picker.select(0)
+    )
     box.add_child(goal_picker)
 
     var save_button := _action_button("Сохранить учебный профиль", PURPLE)
@@ -685,7 +711,7 @@ func _show_education_popup() -> void:
         institution_name = name_input.text.strip_edges().substr(0, 100)
         study_program = programs[program_picker.selected][0]
         study_language = languages[language_picker.selected][0]
-        exam_goal = goals[goal_picker.selected][0]
+        exam_goal = current_goals[goal_picker.selected][0]
         _save_progress()
         if cloud_client.is_authenticated():
             var saved: Dictionary = await _sync_cloud_profile()
