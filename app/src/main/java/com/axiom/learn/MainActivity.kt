@@ -125,10 +125,10 @@ internal object AxiomPaletteState {
         surface = Color.White
     )
     private val dark = AxiomPaletteColors(
-        green = Color(0xFF82D94A), greenDark = Color(0xFF9AE66E), blue = Color(0xFF67C6F3),
-        navy = Color(0xFF17243A), ink = Color(0xFFE9F0FA), muted = Color(0xFFA4B1C4),
-        canvas = Color(0xFF101A2A), line = Color(0xFF29384D), orange = Color(0xFFFFC46A),
-        surface = Color(0xFF1A2A40)
+        green = Color(0xFFA875FF), greenDark = Color(0xFFC09BFF), blue = Color(0xFF6ACDF6),
+        navy = Color(0xFF17102F), ink = Color(0xFFF3EDFF), muted = Color(0xFFB7A9CE),
+        canvas = Color(0xFF0C0918), line = Color(0xFF382654), orange = Color(0xFFFFC56C),
+        surface = Color(0xFF1A1230)
     )
     var current by androidx.compose.runtime.mutableStateOf(light)
         private set
@@ -516,7 +516,7 @@ class MainActivity : ComponentActivity() {
                             Column(
                                 Modifier.fillMaxSize().padding(padding)
                             ) {
-                                AxiomTopBar(language = language, onLanguage = { newLanguage ->
+                                AxiomTopBar(language = language, femaleAvatar = avatarId == "rina", onProfile = { tab = Tab.PROFILE }, onLanguage = { newLanguage ->
                                     language = newLanguage
                                     scope.launch {
                                         applicationContext.axiomStore.edit { prefs -> prefs[LANG_KEY] = newLanguage.name }
@@ -535,6 +535,8 @@ class MainActivity : ComponentActivity() {
                 when (visibleTab) {
                                     Tab.PATH -> PathScreen(
                                         lang = language,
+                                        displayName = profileName,
+                                        avatarId = avatarId,
                                         xp = xp,
                                         done = lessonsDone,
                                         streak = streak,
@@ -901,7 +903,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AxiomTopBar(language: Lang, onLanguage: (Lang) -> Unit) {
+private fun AxiomTopBar(language: Lang, femaleAvatar: Boolean, onProfile: () -> Unit, onLanguage: (Lang) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(currentPalette.surface).padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -931,6 +933,15 @@ private fun AxiomTopBar(language: Lang, onLanguage: (Lang) -> Unit) {
                     )
                 }
             }
+        }
+        Spacer(Modifier.width(8.dp))
+        Surface(
+            modifier = Modifier.size(36.dp).clickable(onClick = onProfile),
+            shape = CircleShape,
+            color = AxiomBlue.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, AxiomBlue.copy(alpha = 0.35f))
+        ) {
+            AxiomHeroAvatar(Modifier.fillMaxSize(), female = femaleAvatar)
         }
     }
 }
@@ -1046,6 +1057,8 @@ private fun DailyGoalCard(lang: Lang, completed: Int, target: Int) {
 @Composable
 private fun PathScreen(
     lang: Lang,
+    displayName: String,
+    avatarId: String,
     xp: Int,
     done: Int,
     streak: Int,
@@ -1062,24 +1075,61 @@ private fun PathScreen(
     ) {
         item {
             Box(
-                Modifier.fillMaxWidth().background(
-                    Brush.linearGradient(listOf(AxiomNavy, Color(0xFF244C72), Color(0xFF167F83))),
-                    RoundedCornerShape(25.dp)
-                ).padding(20.dp).animateContentSize()
+                Modifier
+                    .fillMaxWidth()
+                    .height(224.dp)
+                    .clip(RoundedCornerShape(25.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF21103D), Color(0xFF3B1A69), Color(0xFF100D21))))
+                    .animateContentSize()
             ) {
-                AxiomOrbitBackdrop(Modifier.matchParentSize())
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text(tr(lang, "ТВОЯ УЧЕБНАЯ ВСЕЛЕННАЯ", "YOUR LEARNING UNIVERSE", "你的学习宇宙"), color = Color(0xFFB7F5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                    Text(tr(lang, "Каждый шаг —\nновое открытие.", "Every step is\na new discovery.", "每一步，\n都是新发现。"), color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(tr(lang, "Математика и физика — от азов до больших идей.", "Mathematics and physics, from basics to big ideas.", "从基础到前沿，探索数学与物理。"), color = Color(0xFFE4F2F4), fontSize = 12.sp)
-                    Text(
-                        tr(lang, "РОССИЯ • ФГОС НОО / ООО / СОО • ОГЭ / ЕГЭ 2027", "RUSSIA • FGOS • OGE / EGE 2027", "俄罗斯课程路线 • OGE / EGE 2027"),
-                        color = Color(0xFFB7F5E5), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp
+                AxiomHero(
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(198.dp),
+                    female = avatarId == "rina"
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF140D27), Color(0xE6140D27), Color(0x33140D27), Color.Transparent)
+                        )
                     )
-                    AxiomHero(Modifier.align(Alignment.End).size(112.dp), female = false)
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                )
+                Column(
+                    Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp).width(215.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        tr(lang, "AXIOM • РЕПЕТИТОР", "AXIOM • YOUR TUTOR", "AXIOM • 学习伙伴"),
+                        color = Color(0xFFD4B7FF), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        tr(
+                            lang,
+                            "Привет, ${displayName.ifBlank { "исследователь" }}!",
+                            "Hello, ${displayName.ifBlank { "learner" }}!",
+                            "你好，${displayName.ifBlank { "同学" }}！"
+                        ),
+                        color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        tr(lang, "Готов к новым знаниям?", "Ready for something new?", "准备好学习新知识了吗？"),
+                        color = Color(0xFFE4DDF2), fontSize = 11.sp
+                    )
+                    Button(
+                        onClick = { onStart(Subject.MATH) },
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF8650F5),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(tr(lang, "Начать урок", "Start lesson", "开始课程"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HeroStat("⚡", "$xp XP")
-                        HeroStat("🔥", tr(lang, "серия: $streak дн.", "$streak-day streak", "连续 $streak 天"))
+                        HeroStat("🔥", "$streak")
                     }
                 }
             }
@@ -1088,32 +1138,10 @@ private fun PathScreen(
             DailyGoalCard(lang = lang, completed = dailyDone, target = dailyGoal)
         }
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = currentPalette.surface),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, AxiomLine)
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AxiomHero(Modifier.size(54.dp), female = true)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(tr(lang, "Умная система обучения", "Adaptive learning engine", "自适应学习系统"), color = AxiomInk, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                        Text(
-                            tr(lang, "Сложность меняется по твоим ответам, а слабые темы возвращаются в повторение.", "Difficulty adapts to your answers; weak skills return for spaced review.", "难度会根据答题表现调整，薄弱知识点会再次出现。"),
-                            color = AxiomMuted, fontSize = 11.sp, lineHeight = 15.sp
-                        )
-                    }
-                }
-            }
-        }
-        item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard(tr(lang, "СЕРДЦА", "HEARTS", "爱心"), "❤️ 5", Modifier.weight(1f), AxiomOrange)
-                StatCard(tr(lang, "ОПЫТ", "EXPERIENCE", "经验"), "$xp", Modifier.weight(1f), AxiomBlue)
-                StatCard(tr(lang, "УРОКИ", "LESSONS", "课程"), "$done", Modifier.weight(1f), AxiomGreenDark)
+                StatCard(tr(lang, "ОПЫТ", "EXPERIENCE", "经验"), "$xp", Modifier.weight(1f), Color(0xFFA875FF))
+                StatCard(tr(lang, "УРОКИ", "LESSONS", "课程"), "$done", Modifier.weight(1f), AxiomBlue)
+                StatCard(tr(lang, "СЕРИЯ", "STREAK", "连续"), "$streak", Modifier.weight(1f), AxiomOrange)
             }
         }
         item {
