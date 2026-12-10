@@ -650,8 +650,10 @@ class MainActivity : ComponentActivity() {
                                             settings = appSettings,
                                             displayName = profileName,
                                             avatarId = avatarId,
+                                            educationProfile = educationProfile,
                                             onDisplayNameChange = ::updateProfileName,
                                             onAvatarChange = ::updateAvatar,
+                                            onEducationProfileChange = ::updateEducationProfile,
                                             accountLabel = firebaseAuth?.currentUser?.email
                                                 ?: tr(language, "Гостевой профиль", "Guest profile", "访客档案"),
                                             onBack = { showSettings = false },
