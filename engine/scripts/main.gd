@@ -591,8 +591,8 @@ func _show_account_popup() -> void:
         var delete_button := _action_button("Удалить аккаунт", Color("#582834"))
         var delete_confirmation := ConfirmationDialog.new()
         delete_confirmation.title = "Удалить аккаунт Axiom?"
-        delete_confirmation.dialog_text = "Будут удалены учётная запись Firebase и облачный профиль. Локальный гостевой профиль останется на этом компьютере."
-        delete_confirmation.confirmed.connect(func(): _account_delete(message))
+        delete_confirmation.dialog_text = "Будут удалены учётная запись Firebase и облачный профиль. Перед подтверждением введи текущий пароль в поле выше. Локальный гостевой профиль останется на этом компьютере."
+        delete_confirmation.confirmed.connect(func(): _account_delete(message, password_input.text))
         add_child(delete_confirmation)
         delete_button.pressed.connect(func(): delete_confirmation.popup_centered())
         box.add_child(delete_button)
@@ -691,7 +691,15 @@ func _account_sign_out(
     email_input.text = ""
     password_input.text = ""
 
-func _account_delete(message: Label) -> void:
+func _account_delete(message: Label, password: String) -> void:
+    if password.length() < 6:
+        message.text = "Введи текущий пароль, чтобы подтвердить удаление."
+        return
+    message.text = "Проверяем пароль…"
+    var reauth: Dictionary = await cloud_client.reauthenticate(cloud_client.user_email, password)
+    if not reauth.ok:
+        message.text = str(reauth.get("error", "Не удалось подтвердить пароль."))
+        return
     message.text = "Удаляем аккаунт и облачный профиль…"
     var response: Dictionary = await cloud_client.delete_account()
     if not response.ok:
