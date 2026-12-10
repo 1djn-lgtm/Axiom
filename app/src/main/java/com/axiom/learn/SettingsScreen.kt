@@ -34,6 +34,7 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,8 +68,12 @@ internal fun SettingsScreen(
     lang: Lang,
     settings: AxiomSettings,
     accountLabel: String,
+    displayName: String,
+    avatarId: String,
     onBack: () -> Unit,
     onSettingsChange: (AxiomSettings) -> Unit,
+    onDisplayNameChange: (String) -> Unit,
+    onAvatarChange: (String) -> Unit,
     onReminderTime: () -> Unit,
     onOpenAccount: () -> Unit,
     onResetData: () -> Unit
@@ -109,6 +114,50 @@ internal fun SettingsScreen(
                         }
                         OutlinedButton(onClick = onOpenAccount, shape = RoundedCornerShape(13.dp)) {
                             Text(tr(lang, "Открыть", "Open", "打开"), fontSize = 10.sp)
+                        }
+                    }
+                    Divider(color = AxiomLine)
+                    Text(
+                        tr(lang, "Имя профиля", "Profile name", "档案名称"),
+                        color = AxiomInk, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    )
+                    OutlinedTextField(
+                        value = displayName,
+                        onValueChange = { onDisplayNameChange(it.take(24)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(tr(lang, "Как к тебе обращаться", "What should we call you?", "我们该如何称呼你？")) },
+                        supportingText = {
+                            Text(tr(lang, "До 24 символов. Имя можно изменить позже.", "Up to 24 characters. You can change it later.", "最多 24 个字符，之后也可以修改。"))
+                        }
+                    )
+                    Text(
+                        tr(lang, "Твой персонаж", "Your companion", "你的伙伴"),
+                        color = AxiomInk, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("finn" to tr(lang, "Финн", "Finn", "Finn"), "nova" to tr(lang, "Нова", "Nova", "Nova"), "orbit" to tr(lang, "Орбит", "Orbit", "Orbit")).forEach { (id, label) ->
+                            val selected = avatarId == id
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { onAvatarChange(id) },
+                                shape = RoundedCornerShape(15.dp),
+                                color = if (selected) AxiomGreen.copy(alpha = .12f) else AxiomCanvas,
+                                border = BorderStroke(1.dp, if (selected) AxiomGreen else AxiomLine)
+                            ) {
+                                Column(
+                                    Modifier.padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    AxiomMascot(
+                                        Modifier.size(52.dp),
+                                        owl = id == "nova",
+                                        orbit = id == "orbit",
+                                        animationsEnabled = settings.animationsEnabled
+                                    )
+                                    Text(label, color = if (selected) AxiomGreenDark else AxiomInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
