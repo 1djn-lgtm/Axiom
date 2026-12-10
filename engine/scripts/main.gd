@@ -501,7 +501,7 @@ func _show_account_popup() -> void:
 
     var email_input := LineEdit.new()
     email_input.placeholder_text = "Электронная почта"
-    email_input.keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+    email_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
     if signed_in:
         email_input.text = cloud_client.user_email
         email_input.editable = false
@@ -643,7 +643,8 @@ func _account_delete(message: Label) -> void:
     if not response.ok:
         message.text = str(response.get("error", "Не удалось удалить аккаунт. Повтори вход и попробуй снова."))
         return
-    var cache_path := ProjectSettings.globalize_path("user://axiom_account_" + cloud_client.user_id + ".cfg")
+    var deleted_uid := cloud_client.user_id
+    var cache_path := ProjectSettings.globalize_path("user://axiom_account_" + deleted_uid + ".cfg")
     if FileAccess.file_exists(cache_path):
         DirAccess.remove_absolute(cache_path)
     cloud_client.sign_out()
