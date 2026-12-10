@@ -1854,7 +1854,7 @@ private fun ProfileScreen(
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     AxiomHero(Modifier.size(55.dp), female = true, mood = AxiomHeroMood.CELEBRATE)
                     Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(tr(lang, "Axiom • версия 0.5.0", "Axiom • version 0.5.0", "Axiom • 版本 0.5.0"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(tr(lang, "Axiom • версия 0.6.0", "Axiom • version 0.6.0", "Axiom • 版本 0.6.0"), color = AxiomInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(tr(lang, "Математика и физика с Алексом и Риной.", "Mathematics and physics with Alex and Rina.", "与 Alex 和 Rina 一起探索数学与物理。"), color = AxiomMuted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
