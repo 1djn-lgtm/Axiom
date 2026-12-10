@@ -438,6 +438,25 @@ func _build_ui() -> void:
     status_label.add_theme_font_size_override("font_size", 11)
     content.add_child(status_label)
 
+    _animate_in(hero, 0.02)
+    _animate_in(progress_panel, 0.08)
+    _animate_in(quick_row, 0.14)
+    _animate_in(courses_panel, 0.20)
+    _animate_in(side_panel, 0.25)
+
+func _animate_in(control: Control, delay: float = 0.0) -> void:
+    if not animations_enabled:
+        control.modulate = Color.WHITE
+        control.scale = Vector2.ONE
+        return
+    control.modulate = Color(1.0, 1.0, 1.0, 0.0)
+    control.scale = Vector2(0.985, 0.985)
+    var tween := create_tween()
+    tween.tween_interval(delay)
+    tween.set_parallel(true)
+    tween.tween_property(control, "modulate", Color.WHITE, 0.28)
+    tween.tween_property(control, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func _show_account_popup() -> void:
     var ui := _make_popup("Аккаунт Axiom", 620, 720)
     var box: VBoxContainer = ui.content
@@ -741,6 +760,7 @@ func _make_popup(title: String, width: int = 560, height: int = 500) -> Dictiona
     heading.add_theme_font_size_override("font_size", 23)
     column.add_child(heading)
     popup.popup_centered()
+    _animate_in(column, 0.02)
     return {"popup": popup, "content": column}
 
 func _popup_label(text_value: String, color: Color = MUTED, size: int = 12) -> Label:
