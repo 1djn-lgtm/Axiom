@@ -7,7 +7,7 @@
 - English
 - Simplified Chinese
 
-## Android app (0.4.0)
+## Android app (0.5.0)
 - Kotlin + Jetpack Compose interface with a polished Axiom visual theme.
 - Original animated companions: Finn the fox and Nova the owl.
 - Learning path, practice arena, achievements, profile and grade selector.
@@ -15,6 +15,8 @@
 - Adaptive lesson selection and per-skill difficulty tracking.
 - Mistake review with spaced repetition and local-first guest progress.
 - XP, daily goal, streak, language and learning history stored locally.
+- Personal profile name and selectable Finn, Nova or Orbit companion, with optional cloud name sync.
+- Reward confetti and motion effects that respect the animation preference.
 - Optional Firebase anonymous guest auth, email/password linking and Firestore progress sync, activated only when Firebase client settings are supplied as build environment variables.
 
 ## Adaptive learning engine
