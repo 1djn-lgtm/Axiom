@@ -67,8 +67,11 @@ class LearningEngineTest {
         assertTrue(memory.dueAtEpochMs > 2_000L)
 
         // A successful review clears the mistake badge but stays scheduled for later recall.
-        val dueAgain = recalled + (LearningEngine.skillKey(Subject.MATH, question) to memory.copy(dueAtEpochMs = 0L))
-        val nextRecall = LearningEngine.buildSession(Lang.RU, Subject.MATH, question.grade, dueAgain, count = 10, nowEpochMs = 3_000L)
+        val dueAgainAt = memory.dueAtEpochMs + 1L
+        val nextRecall = LearningEngine.buildSession(
+            Lang.RU, Subject.MATH, question.grade, recalled,
+            count = 10, nowEpochMs = dueAgainAt
+        )
         assertTrue(nextRecall.first().isReview)
         assertEquals(question.prompt, nextRecall.first().prompt)
     }
@@ -99,14 +102,38 @@ class LearningEngineTest {
     fun adaptiveSessionUsesDueReviewBeforeNewQuestions() {
         val question = QuestionBank.build(Lang.RU, Subject.MATH, 5).first()
         val state = LearningEngine.recordAnswer(emptyMap(), Subject.MATH, question, false, 1_000L)
-        val key = LearningEngine.skillKey(Subject.MATH, question)
-        val dueNow = state + (key to state.getValue(key).copy(dueAtEpochMs = 0L))
-
-        val session = LearningEngine.buildSession(Lang.RU, Subject.MATH, 5, dueNow, count = 10, nowEpochMs = 2_000L)
+        val now = 1_000L + 15 * 60_000L + 1L
+        val session = LearningEngine.buildSession(
+            Lang.RU, Subject.MATH, 5, state,
+            count = 10, nowEpochMs = now
+        )
         assertTrue(session.first().isReview)
         assertEquals(question.prompt, session.first().prompt)
         assertEquals(10, session.size)
         assertFalse(session.drop(1).any { it.prompt == question.prompt })
+    }
+
+    @Test
+    fun aLaterMistakeDoesNotDelayAnEarlierCard() {
+        val questions = QuestionBank.build(Lang.RU, Subject.MATH, 7).take(2)
+        val firstAnsweredAt = 1_000L
+        val secondAnsweredAt = firstAnsweredAt + 2 * 60_000L
+
+        var state = LearningEngine.recordAnswer(
+            emptyMap(), Subject.MATH, questions[0], false, firstAnsweredAt
+        )
+        state = LearningEngine.recordAnswer(
+            state, Subject.MATH, questions[1], false, secondAnsweredAt
+        )
+
+        val firstDueAt = firstAnsweredAt + 15 * 60_000L
+        val session = LearningEngine.buildSession(
+            Lang.RU, Subject.MATH, 7, state,
+            count = 2, nowEpochMs = firstDueAt + 1L
+        )
+
+        assertEquals(questions[0].prompt, session.first().prompt)
+        assertFalse(session.any { it.prompt == questions[1].prompt })
     }
 
     @Test
