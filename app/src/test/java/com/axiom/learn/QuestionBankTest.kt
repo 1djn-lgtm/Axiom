@@ -6,7 +6,7 @@ import org.junit.Test
 
 class QuestionBankTest {
     @Test
-    fun eachSubjectHasAtLeastFiveHundredTasks() {
+    fun eachSubjectHasEightHundredFortyTasks() {
         val mathCount = (1..14).sumOf { QuestionBank.build(Lang.RU, Subject.MATH, it).size }
         val physicsCount = (1..14).sumOf { QuestionBank.build(Lang.RU, Subject.PHYSICS, it).size }
         assertEquals(840, mathCount)
@@ -14,7 +14,7 @@ class QuestionBankTest {
     }
 
     @Test
-    fun everyLevelHasFiftyQuestionsPerSubject() {
+    fun everyLevelHasSixtyQuestionsPerSubject() {
         for (grade in 1..14) {
             assertEquals(60, QuestionBank.build(Lang.RU, Subject.MATH, grade).size)
             assertEquals(60, QuestionBank.build(Lang.RU, Subject.PHYSICS, grade).size)
