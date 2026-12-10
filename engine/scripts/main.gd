@@ -46,6 +46,15 @@ var animations_enabled := true
 var cloud_client: Node
 var profile_avatar_button: TextureButton
 var profile_name_label: Label
+var education_summary_label: Label
+var education_country := "RU"
+var institution_type := "SCHOOL"
+var institution_name := ""
+var class_level := 7
+var study_program := "GENERAL"
+var study_language := "RU"
+var exam_goal := "NONE"
+var active_homework := false
 
 func _ready() -> void:
     cloud_client = FirebaseClient.new()
@@ -133,6 +142,7 @@ func _build_ui() -> void:
     account_caption.add_theme_font_size_override("font_size", 10)
     side_column.add_child(account_caption)
     side_column.add_child(_nav_button("◉   Профиль", "profile"))
+    side_column.add_child(_nav_button("▤   Учебное заведение", "education"))
     side_column.add_child(_nav_button("⚙   Настройки", "settings"))
     side_column.add_child(_nav_button("?   Поддержка", "support"))
 
@@ -371,6 +381,8 @@ func _build_ui() -> void:
     quick_row.add_child(_quick_card("ϟ", "Быстрые уроки", "Начни с пяти минут", "lessons"))
     quick_row.add_child(_quick_card("↗", "Аналитика", "Смотри свой прогресс", "progress"))
     quick_row.add_child(_quick_card("♛", "Достижения", "Новые цели и награды", "awards"))
+    quick_row.add_child(_quick_card("▤", "Учебный профиль", "Школа • класс • программа", "education"))
+    quick_row.add_child(_quick_card("✎", "Домашнее задание", "15 задач по твоему уровню", "homework"))
 
     var section_row := HBoxContainer.new()
     section_row.add_theme_constant_override("separation", 14)
@@ -632,6 +644,13 @@ func _account_sign_in(email: String, password: String, message: Label) -> void:
         language_code = str(profile.get("language", "RU"))
         profile_name = str(profile.get("displayName", ""))
         avatar_is_rina = str(profile.get("avatarId", "alex")) == "rina"
+        education_country = str(profile.get("educationCountry", "RU"))
+        institution_type = str(profile.get("institutionType", "SCHOOL"))
+        institution_name = str(profile.get("institutionName", ""))
+        class_level = int(profile.get("classLevel", 7))
+        study_program = str(profile.get("studyProgram", "GENERAL"))
+        study_language = str(profile.get("studyLanguage", "RU"))
+        exam_goal = str(profile.get("examGoal", "NONE"))
         var remote_state: Variant = JSON.parse_string(str(profile.get("desktopSkillState", "{}")))
         skill_memory = remote_state if remote_state is Dictionary else {}
     else:
@@ -663,7 +682,8 @@ func _account_create(email: String, password: String, display_name: String, mess
         language_code,
         profile_name,
         "rina" if avatar_is_rina else "alex",
-        JSON.stringify(skill_memory)
+        JSON.stringify(skill_memory),
+        _education_profile_payload()
     )
     if not sync.ok:
         message.text = "Аккаунт создан, но синхронизация не завершилась: " + str(sync.get("error", ""))
@@ -751,6 +771,10 @@ func _show_section(section: String) -> void:
             _show_achievements_popup()
         "profile":
             _show_account_popup()
+        "education":
+            _show_education_popup()
+        "homework":
+            _show_homework_popup()
         "settings":
             _show_settings_popup()
         "support":
@@ -961,11 +985,12 @@ func _stat_card(label: String, value: String) -> Control:
         lessons_value_label = bottom
     return panel
 
-func _start_lesson(subject: String, review_only: bool = false) -> void:
+func _start_lesson(subject: String, review_only: bool = false, homework: bool = false) -> void:
     active_subject = subject
     active_review_only = review_only
+    active_homework = homework
     var bank := _math_questions() if subject == "Mathematics" else _physics_questions()
-    active_questions = LearningEngine.build_session(bank, skill_memory, subject, 5, review_only)
+    active_questions = LearningEngine.build_session(bank, skill_memory, subject, 10 if homework else 5, review_only)
     if active_questions.is_empty():
         status_label.text = "No saved mistakes yet. Complete a lesson first."
         return
@@ -996,7 +1021,7 @@ func _build_quest_popup() -> void:
     margin.add_child(column)
 
     var title := Label.new()
-    title.text = active_subject.to_upper() + "  ·  STARTER QUEST"
+    title.text = ("ДОМАШНЕЕ ЗАДАНИЕ  ·  " if active_homework else "") + active_subject.to_upper()
     title.add_theme_color_override("font_color", PURPLE if active_subject == "Mathematics" else CYAN)
     title.add_theme_font_size_override("font_size", 13)
     column.add_child(title)
@@ -1064,7 +1089,7 @@ func _next_question() -> void:
         _record_study_day()
         _save_progress()
         _refresh_stats()
-        status_label.text = "Раунд завершён · %d / %d верно · +%d XP" % [correct_answers, active_questions.size(), correct_answers * 10]
+        status_label.text = ("Домашнее задание выполнено" if active_homework else "Раунд завершён") + " · %d / %d верно · +%d XP" % [correct_answers, active_questions.size(), correct_answers * 10]
         quest_popup.hide()
         call_deferred("_sync_cloud_profile")
         return
@@ -1109,6 +1134,13 @@ func _load_progress() -> void:
         avatar_is_rina = str(config.get_value("profile", "avatar_id", "alex")) == "rina"
         animations_enabled = bool(config.get_value("settings", "animations_enabled", true))
         language_code = str(config.get_value("settings", "language", "RU"))
+        education_country = str(config.get_value("education", "country", "RU"))
+        institution_type = str(config.get_value("education", "type", "SCHOOL"))
+        institution_name = str(config.get_value("education", "name", ""))
+        class_level = int(config.get_value("education", "level", 7))
+        study_program = str(config.get_value("education", "program", "GENERAL"))
+        study_language = str(config.get_value("education", "language", "RU"))
+        exam_goal = str(config.get_value("education", "goal", "NONE"))
 
 func _load_guest_progress() -> void:
     var config := ConfigFile.new()
@@ -1120,6 +1152,13 @@ func _load_guest_progress() -> void:
         skill_memory = config.get_value("learning", "skills", {})
         profile_name = str(config.get_value("profile", "display_name", ""))
         avatar_is_rina = str(config.get_value("profile", "avatar_id", "alex")) == "rina"
+        education_country = str(config.get_value("education", "country", "RU"))
+        institution_type = str(config.get_value("education", "type", "SCHOOL"))
+        institution_name = str(config.get_value("education", "name", ""))
+        class_level = int(config.get_value("education", "level", 7))
+        study_program = str(config.get_value("education", "program", "GENERAL"))
+        study_language = str(config.get_value("education", "language", "RU"))
+        exam_goal = str(config.get_value("education", "goal", "NONE"))
     else:
         xp = 0
         completed = 0
@@ -1128,6 +1167,13 @@ func _load_guest_progress() -> void:
         skill_memory = {}
         profile_name = ""
         avatar_is_rina = false
+        education_country = "RU"
+        institution_type = "SCHOOL"
+        institution_name = ""
+        class_level = 1
+        study_program = "GENERAL"
+        study_language = "RU"
+        exam_goal = "NONE"
     _refresh_stats()
     _refresh_profile_header()
 
@@ -1167,6 +1213,13 @@ func _save_progress() -> void:
     config.set_value("profile", "avatar_id", "rina" if avatar_is_rina else "alex")
     config.set_value("settings", "animations_enabled", animations_enabled)
     config.set_value("settings", "language", language_code)
+    config.set_value("education", "country", education_country)
+    config.set_value("education", "type", institution_type)
+    config.set_value("education", "name", institution_name)
+    config.set_value("education", "level", class_level)
+    config.set_value("education", "program", study_program)
+    config.set_value("education", "language", study_language)
+    config.set_value("education", "goal", exam_goal)
     config.save(_progress_path())
     _refresh_stats()
     _refresh_profile_header()
@@ -1181,7 +1234,8 @@ func _sync_cloud_profile() -> Dictionary:
         language_code,
         profile_name,
         "rina" if avatar_is_rina else "alex",
-        JSON.stringify(skill_memory)
+        JSON.stringify(skill_memory),
+        _education_profile_payload()
     )
     if not response.ok:
         status_label.text = "Облачная синхронизация: " + str(response.get("error", "ошибка"))
