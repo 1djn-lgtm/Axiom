@@ -21,7 +21,17 @@ internal data class SkillMemory(
     val curriculumCode: String = "RU",
     val curriculumGrade: Int = grade,
     val examGoal: String = "NONE",
-    val institutionType: String = "SCHOOL"
+    val institutionType: String = "SCHOOL",
+    val reviewCards: String = ""
+)
+
+internal data class ReviewCardMemory(
+    val questionKey: String,
+    val dueAtEpochMs: Long,
+    val intervalMinutes: Int,
+    val repetitions: Int,
+    val misses: Int,
+    val isMistake: Boolean
 )
 
 /**
@@ -29,7 +39,7 @@ internal data class SkillMemory(
  * It tracks skill-level accuracy, adapts difficulty and schedules retrieval practice.
  */
 internal object LearningEngine {
-    private const val FORMAT_VERSION = "v3"
+    private const val FORMAT_VERSION = "v4"
     private const val MINUTE_MS = 60_000L
     private const val SESSION_SIZE = 10
 
@@ -52,7 +62,9 @@ internal object LearningEngine {
         "${question.grade}~${question.topic}~${question.prompt.hashCode()}"
 
     fun pendingReviewCount(state: Map<String, SkillMemory>, subject: Subject): Int =
-        state.values.filter { it.subject == subject }.sumOf { mistakeKeys(it).size }
+        state.values.filter { it.subject == subject }.sumOf { memory ->
+            taskCards(memory).count { it.isMistake }
+        }
 
     fun recordAnswer(
         state: Map<String, SkillMemory>,
@@ -75,34 +87,60 @@ internal object LearningEngine {
         }
 
         val taskKey = questionKey(question)
-        val previousReviewKeys = old?.let(::reviewKeys).orEmpty()
-        val previousMistakeKeys = old?.let(::mistakeKeys).orEmpty()
-        // Every answered task enters spaced retrieval. A lapse remains in the error queue
-        // until that specific card is answered correctly as a scheduled review.
-        val nextReviewKeys = (previousReviewKeys + taskKey).distinct().takeLast(20)
-        val nextMistakeKeys = when {
-            !correct -> (previousMistakeKeys + taskKey).distinct().takeLast(5)
-            question.isReview -> previousMistakeKeys.filterNot { it == taskKey }
-            else -> previousMistakeKeys
-        }
-        val nextMisses = nextMistakeKeys.size
-        val nextRepetitions = if (correct) (old?.repetitions ?: 0) + 1 else 0
-        val intervalMinutes = if (correct) {
-            when (nextRepetitions) {
-                1 -> 24 * 60
-                2 -> 3 * 24 * 60
-                3 -> 7 * 24 * 60
-                4 -> 14 * 24 * 60
-                else -> 30 * 24 * 60
+        val cards = old?.let(::taskCards).orEmpty().toMutableList()
+        val cardIndex = cards.indexOfFirst { it.questionKey == taskKey }
+        val previousCard = cards.getOrNull(cardIndex)
+        val updatedCard = when {
+            !correct -> {
+                val misses = (previousCard?.misses ?: 0) + 1
+                val interval = when (misses) {
+                    1 -> 15
+                    2 -> 6 * 60
+                    else -> 24 * 60
+                }
+                ReviewCardMemory(
+                    questionKey = taskKey,
+                    dueAtEpochMs = nowEpochMs + interval * MINUTE_MS,
+                    intervalMinutes = interval,
+                    repetitions = 0,
+                    misses = misses,
+                    isMistake = true
+                )
             }
-        } else {
-            when (nextMisses) {
-                1 -> 15
-                2 -> 6 * 60
-                else -> 24 * 60
+            question.isReview -> {
+                val repetitions = (previousCard?.repetitions ?: 0) + 1
+                val interval = intervalForRepetitions(repetitions)
+                ReviewCardMemory(
+                    questionKey = taskKey,
+                    dueAtEpochMs = nowEpochMs + interval * MINUTE_MS,
+                    intervalMinutes = interval,
+                    repetitions = repetitions,
+                    misses = 0,
+                    isMistake = false
+                )
+            }
+            previousCard?.isMistake == true -> {
+                // A correct immediate retry does not erase the scheduled mistake review.
+                previousCard
+            }
+            else -> {
+                val repetitions = (previousCard?.repetitions ?: 0) + 1
+                val interval = intervalForRepetitions(repetitions)
+                ReviewCardMemory(
+                    questionKey = taskKey,
+                    dueAtEpochMs = nowEpochMs + interval * MINUTE_MS,
+                    intervalMinutes = interval,
+                    repetitions = repetitions,
+                    misses = 0,
+                    isMistake = false
+                )
             }
         }
+        if (cardIndex >= 0) cards[cardIndex] = updatedCard else cards += updatedCard
+        while (cards.size > 60) cards.removeAt(0)
 
+        val nextReviewKeys = cards.map { it.questionKey }
+        val nextMistakeKeys = cards.filter { it.isMistake }.map { it.questionKey }
         val memory = SkillMemory(
             subject = subject,
             grade = question.grade,
@@ -110,16 +148,17 @@ internal object LearningEngine {
             difficulty = nextDifficulty,
             recentAnswers = history,
             correctStreak = if (correct) (old?.correctStreak ?: 0) + 1 else 0,
-            repetitions = nextRepetitions,
-            misses = nextMisses,
-            intervalMinutes = intervalMinutes,
-            dueAtEpochMs = nowEpochMs + intervalMinutes * MINUTE_MS,
+            repetitions = updatedCard.repetitions,
+            misses = nextMistakeKeys.size,
+            intervalMinutes = updatedCard.intervalMinutes,
+            dueAtEpochMs = updatedCard.dueAtEpochMs,
             reviewQuestionKeys = nextReviewKeys.joinToString(","),
             mistakeQuestionKeys = nextMistakeKeys.joinToString(","),
             curriculumCode = question.curriculumCode,
             curriculumGrade = question.curriculumGrade,
             examGoal = question.examGoal,
-            institutionType = question.institutionType
+            institutionType = question.institutionType,
+            reviewCards = serializeTaskCards(cards)
         )
         return state + (key to memory)
     }
@@ -140,9 +179,16 @@ internal object LearningEngine {
 
         val dueReviews = state.values
             .asSequence()
-            .filter { it.subject == subject && it.reviewQuestionKeys.isNotBlank() && it.dueAtEpochMs <= nowEpochMs }
-            .sortedBy { it.dueAtEpochMs }
-            .flatMap { memory -> reviewKeys(memory).asSequence().mapNotNull { findQuestion(lang, memory, it)?.copy(isReview = true) } }
+            .filter { it.subject == subject }
+            .flatMap { memory ->
+                taskCards(memory).asSequence()
+                    .filter { it.dueAtEpochMs <= nowEpochMs }
+                    .map { card -> memory to card }
+            }
+            .sortedBy { it.second.dueAtEpochMs }
+            .mapNotNull { (memory, card) ->
+                findQuestion(lang, memory, card.questionKey)?.copy(isReview = true)
+            }
             .distinctBy(::questionKey)
             .take(count)
             .toList()
@@ -185,9 +231,19 @@ internal object LearningEngine {
         if (count <= 0) return emptyList()
         return state.values
             .asSequence()
-            .filter { it.subject == subject && it.mistakeQuestionKeys.isNotBlank() }
-            .sortedWith(compareByDescending<SkillMemory> { it.misses }.thenBy { it.dueAtEpochMs })
-            .flatMap { memory -> mistakeKeys(memory).asSequence().mapNotNull { findQuestion(lang, memory, it)?.copy(isReview = true) } }
+            .filter { it.subject == subject }
+            .flatMap { memory ->
+                taskCards(memory).asSequence()
+                    .filter { it.isMistake }
+                    .map { card -> memory to card }
+            }
+            .sortedWith(
+                compareByDescending<Pair<SkillMemory, ReviewCardMemory>> { it.second.misses }
+                    .thenBy { it.second.dueAtEpochMs }
+            )
+            .mapNotNull { (memory, card) ->
+                findQuestion(lang, memory, card.questionKey)?.copy(isReview = true)
+            }
             .distinctBy(::questionKey)
             .take(count)
             .toList()
@@ -211,7 +267,8 @@ internal object LearningEngine {
                 encode(memory.curriculumCode),
                 memory.curriculumGrade.toString(),
                 encode(memory.examGoal),
-                encode(memory.institutionType)
+                encode(memory.institutionType),
+                encode(memory.reviewCards)
             ).joinToString("|")
         }
         return (listOf(FORMAT_VERSION) + rows).joinToString("\n")
@@ -221,11 +278,11 @@ internal object LearningEngine {
         if (raw.isNullOrBlank()) return emptyMap()
         val lines = raw.lineSequence().toList()
         val version = lines.firstOrNull()
-        if (version !in setOf(FORMAT_VERSION, "v2", "v1")) return emptyMap()
+        if (version !in setOf(FORMAT_VERSION, "v3", "v2", "v1")) return emptyMap()
 
         return lines.drop(1).mapNotNull { line ->
             val parts = line.split('|')
-            if (parts.size != 11 && parts.size != 12 && parts.size != 16) return@mapNotNull null
+            if (parts.size !in setOf(11, 12, 16, 17)) return@mapNotNull null
             runCatching {
                 val subject = Subject.valueOf(parts[0])
                 val grade = parts[1].toInt().coerceIn(1, 14)
@@ -235,7 +292,8 @@ internal object LearningEngine {
                 val curriculumCode = if (parts.size == 16) decode(parts[12]) else "RU"
                 val curriculumGrade = if (parts.size == 16) parts[13].toInt().coerceIn(0, 14) else grade
                 val examGoal = if (parts.size == 16) decode(parts[14]) else "NONE"
-                val institutionType = if (parts.size == 16) decode(parts[15]) else "SCHOOL"
+                val institutionType = if (parts.size >= 16) decode(parts[15]) else "SCHOOL"
+                val reviewCards = if (parts.size == 17) decode(parts[16]) else ""
                 val memory = SkillMemory(
                     subject = subject,
                     grade = grade,
@@ -252,7 +310,8 @@ internal object LearningEngine {
                     curriculumCode = curriculumCode,
                     curriculumGrade = curriculumGrade,
                     examGoal = examGoal,
-                    institutionType = institutionType
+                    institutionType = institutionType,
+                    reviewCards = reviewCards
                 )
                 keyFor(
                     subject,
@@ -292,11 +351,60 @@ internal object LearningEngine {
             ?: bank.firstOrNull { it.topic == memory.topic }
     }
 
-    private fun reviewKeys(memory: SkillMemory): List<String> =
-        memory.reviewQuestionKeys.split(',').filter { it.isNotBlank() }
+    private fun taskCards(memory: SkillMemory): List<ReviewCardMemory> {
+        if (memory.reviewCards.isNotBlank()) {
+            return memory.reviewCards.lineSequence().mapNotNull { line ->
+                val parts = line.split('|')
+                if (parts.size != 6) return@mapNotNull null
+                runCatching {
+                    ReviewCardMemory(
+                        questionKey = decode(parts[0]),
+                        dueAtEpochMs = parts[1].toLong().coerceAtLeast(0L),
+                        intervalMinutes = parts[2].toInt().coerceAtLeast(0),
+                        repetitions = parts[3].toInt().coerceAtLeast(0),
+                        misses = parts[4].toInt().coerceAtLeast(0),
+                        isMistake = parts[5].toBooleanStrict()
+                    )
+                }.getOrNull()
+            }.toList()
+        }
 
-    private fun mistakeKeys(memory: SkillMemory): List<String> =
-        memory.mistakeQuestionKeys.split(',').filter { it.isNotBlank() }
+        // Migrate v1-v3 skill-wide schedules to independent per-question cards.
+        val mistakes = memory.mistakeQuestionKeys.split(',').filter { it.isNotBlank() }.toSet()
+        return memory.reviewQuestionKeys.split(',')
+            .filter { it.isNotBlank() }
+            .map { taskKey ->
+                val isMistake = taskKey in mistakes
+                ReviewCardMemory(
+                    questionKey = taskKey,
+                    dueAtEpochMs = memory.dueAtEpochMs,
+                    intervalMinutes = memory.intervalMinutes,
+                    repetitions = memory.repetitions,
+                    misses = if (isMistake) memory.misses.coerceAtLeast(1) else 0,
+                    isMistake = isMistake
+                )
+            }
+    }
+
+    private fun serializeTaskCards(cards: List<ReviewCardMemory>): String =
+        cards.joinToString("\n") { card ->
+            listOf(
+                encode(card.questionKey),
+                card.dueAtEpochMs.toString(),
+                card.intervalMinutes.toString(),
+                card.repetitions.toString(),
+                card.misses.toString(),
+                card.isMistake.toString()
+            ).joinToString("|")
+        }
+
+    private fun intervalForRepetitions(repetitions: Int): Int = when (repetitions) {
+        1 -> 24 * 60
+        2 -> 3 * 24 * 60
+        3 -> 7 * 24 * 60
+        4 -> 14 * 24 * 60
+        else -> 30 * 24 * 60
+    }
 
     private fun baselineDifficulty(grade: Int): Int = when (grade) {
         in 1..3 -> 1
