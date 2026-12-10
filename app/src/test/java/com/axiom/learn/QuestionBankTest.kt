@@ -72,6 +72,16 @@ class QuestionBankTest {
     }
 
     @Test
+    fun collegeAndUniversityBanksKeepInstitutionSpecificStandardTags() {
+        val college = QuestionBank.build(Lang.RU, Subject.MATH, 12, "RO", 2, "BAC", "COLLEGE").first()
+        val university = QuestionBank.build(Lang.EN, Subject.PHYSICS, 13, "RU", 4, "UNIVERSITY", "UNIVERSITY").first()
+        assertEquals("RO-VET-COURSE-2", college.standard)
+        assertEquals("RU-UNIVERSITY-YEAR-4", university.standard)
+        assertTrue("RO-VET-CURRICULUM" in college.examTracks)
+        assertTrue("UNIVERSITY-CURRICULUM" in university.examTracks)
+    }
+
+    @Test
     fun generatedQuestionsHaveValidChoicesAndMetadataInAllLanguages() {
         for (lang in Lang.values()) {
             for (subject in Subject.values()) {
