@@ -110,7 +110,10 @@ internal object LearningEngine {
         grade: Int,
         state: Map<String, SkillMemory>,
         count: Int = SESSION_SIZE,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        curriculumCode: String = "RU",
+        curriculumGrade: Int = grade,
+        examGoal: String = "NONE"
     ): List<Question> {
         if (count <= 0) return emptyList()
 
@@ -126,7 +129,7 @@ internal object LearningEngine {
         if (dueReviews.size == count) return dueReviews
 
         val dueKeys = dueReviews.mapTo(mutableSetOf(), ::questionKey)
-        val topicGroups = QuestionBank.build(lang, subject, grade)
+        val topicGroups = QuestionBank.build(lang, subject, grade, curriculumCode, curriculumGrade, examGoal)
             .filterNot { questionKey(it) in dueKeys }
             .groupBy { it.topic }
             .values
